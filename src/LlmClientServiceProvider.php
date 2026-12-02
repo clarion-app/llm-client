@@ -140,6 +140,7 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
                 \ClarionApp\LlmClient\Commands\PurgeExpiredContextManagementMetricsCommand::class,
                 \ClarionApp\LlmClient\Commands\ResolveAbandonedRunsCommand::class,
                 \ClarionApp\LlmClient\Commands\ResumeInterruptedRunsCommand::class,
+                \ClarionApp\LlmClient\Commands\EmitRunProgressCommand::class,
                 \ClarionApp\LlmClient\Commands\ResolveExpiredQuestionsCommand::class,
                 \ClarionApp\LlmClient\Commands\ReleaseAbandonedReservationsCommand::class,
                 \ClarionApp\LlmClient\Commands\PurgeExpiredRunTracesCommand::class,
@@ -199,6 +200,13 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
             // Detect interrupted (lease-expired) agent runs every minute and
             // resume them in their own run, from their newest checkpoint.
             $schedule->command('llm-client:resume-interrupted-runs')
+                ->everyMinute()
+                ->withoutOverlapping();
+
+            // Show task progress on messaging channels: a first message that
+            // is due, a status message due by its interval, the closing
+            // update of a task that ended, and repair of a lost nudge.
+            $schedule->command('llm-client:emit-run-progress')
                 ->everyMinute()
                 ->withoutOverlapping();
 
@@ -540,6 +548,13 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
         // a singleton keeps every write in this process under one nonce.
         $this->app->singleton(\ClarionApp\LlmClient\Services\RunLease::class);
         $this->app->singleton(\ClarionApp\LlmClient\Services\ActionLiveness::class);
+        // The nudge keeps a per-process memo of which runs report progress.
+        // The emitter is resolved afresh on purpose: it counts its own
+        // channel calls.
+        $this->app->singleton(\ClarionApp\LlmClient\Services\RunProgressNudge::class);
+        $this->app->singleton(\ClarionApp\LlmClient\Services\ProgressEligibility::class);
+        $this->app->singleton(\ClarionApp\LlmClient\Services\ProgressEmissionPolicy::class);
+        $this->app->singleton(\ClarionApp\LlmClient\Services\TaskProgressText::class);
 
         // The strict checkpoint writer (spec 134, checkpoint-ledger
         // contract §1): scoped, depends on the lease.

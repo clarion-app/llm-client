@@ -75,6 +75,18 @@ class RunCancellation
             $seen = array_merge($seen, $newHelpers);
             $frontier = $newHelpers;
         }
+
+        // Stopping the task changes what its progress says ("stopped by
+        // you") before the run closes, so say so now. Only the root runs
+        // report; a helper's task speaks through its root. Isolated: a failed
+        // nudge never changes the cancellation.
+        foreach ($rootRunIds as $rootRunId) {
+            try {
+                app(RunProgressNudge::class)->nudge($rootRunId);
+            } catch (\Throwable $e) {
+                // The nudge never throws; this is the write's own guarantee.
+            }
+        }
     }
 
     /**

@@ -4,9 +4,11 @@ namespace Tests\Feature\Progress;
 
 use ClarionApp\Backend\Models\User;
 use ClarionApp\LlmClient\Jobs\AgentStreamStepJob;
+use ClarionApp\LlmClient\Jobs\EmitRunProgressJob;
 use ClarionApp\LlmClient\Jobs\ResumeInterruptedRunJob;
 use ClarionApp\LlmClient\Models\AgentRun;
 use ClarionApp\LlmClient\Models\Conversation;
+use ClarionApp\LlmClient\Services\ConversationChannelRegistry;
 use ClarionApp\LlmClient\Services\ProviderRetryScheduler;
 use ClarionApp\LlmClient\Services\RunCancellation;
 use ClarionApp\LlmClient\Services\RunCheckpoint;
@@ -23,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Fixtures\Progress\RecordingProgressDelivery;
 use Tests\Support\SeedsRunProgress;
 use Tests\TestCase;
 
@@ -33,9 +36,9 @@ use Tests\TestCase;
  * closing the run), the state in the progress endpoint's body must be the
  * state whose headline begins the progress text rendered from the same view.
  *
- * Legs still to be added in later phases:
- *  - the presentation the emitter hands an adapter (added with the emitter's tests);
- *  - the reply to a status request (added with the status-request tests).
+ * The presentation the emission job hands a messaging adapter is the third
+ * place the state is named; the reply to a status request is added with the
+ * status-request tests.
  */
 class ProgressParityTest extends TestCase
 {
@@ -63,6 +66,9 @@ class ProgressParityTest extends TestCase
 
     private Conversation $conversation;
 
+    /** The channel of the task's conversation. */
+    private string $channel = 'web';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -87,7 +93,7 @@ class ProgressParityTest extends TestCase
             'user_id' => (string) $this->owner->id,
             'title' => 'parity',
             'model' => 'gpt-test',
-            'channel' => 'web',
+            'channel' => $this->channel,
             'is_processing' => true,
         ]);
         DB::table('agent_runs')->insert([
@@ -116,9 +122,12 @@ class ProgressParityTest extends TestCase
     }
 
     /** Take the run to the named state through the code that does it in production. */
-    private function reach(string $scenario): string
+    private function reach(string $scenario, ?\Closure $afterSetup = null): string
     {
         $runId = $this->claimedRun();
+        if ($afterSetup !== null) {
+            $afterSetup($runId);
+        }
 
         switch ($scenario) {
             case 'working':
@@ -189,7 +198,39 @@ class ProgressParityTest extends TestCase
             }
         }
 
-        // TODO (emitter tests): the presentation the emitter builds for this run names the same state.
         // TODO (status-request tests): the reply to a status request for this run names the same state.
+    }
+
+    #[Test]
+    #[DataProvider('states')]
+    public function the_presentation_the_job_hands_the_adapter_names_the_same_state(string $scenario): void
+    {
+        $this->channel = 'telegram';
+        $adapter = new RecordingProgressDelivery('telegram');
+        app(ConversationChannelRegistry::class)->register($adapter);
+
+        // The status message exists before the task changes state, as it does in production: the task is
+        // a few minutes in and working when the first one is sent.
+        $runId = $this->reach($scenario, function (string $runId) use ($adapter): void {
+            dispatch_sync(new EmitRunProgressJob($runId));
+            $this->assertCount(1, $adapter->sends(), 'precondition: the status message was sent while the task worked');
+        });
+
+        $this->assertSame(1, count($adapter->sends()));
+        Carbon::setTestNow(Carbon::now()->addSeconds(61));
+        dispatch_sync(new EmitRunProgressJob($runId));
+
+        $endpoint = $this->actingAs($this->owner, 'api')
+            ->getJson("/api/clarion-app/llm-client/agent-runs/{$runId}/progress")
+            ->assertStatus(200)
+            ->json('state');
+        $this->assertSame($scenario, $endpoint);
+
+        $last = $adapter->lastCall();
+        $this->assertNotNull($last);
+        $this->assertSame($endpoint, $last['presentation']->state, 'the presentation names the endpoint\'s state');
+        $line = explode("\n", $last['text'])[0];
+        $this->assertStringContainsString(self::SYMBOL[$scenario], $line, "the headline of the text handed to the adapter names {$scenario}");
+        $this->assertStringStartsWith('Task status', $line);
     }
 }

@@ -102,8 +102,13 @@ class ActionLiveness
                 ->update(['last_alive_at' => $now->format('Y-m-d H:i:s.u')]);
 
             if ($affected > 0) {
-                // Hook point: nudge the run's progress emission after a write
-                // that was not throttled.
+                // A sign of life is news for the status message: ask for an
+                // update, in its own try/catch.
+                try {
+                    app(RunProgressNudge::class)->nudge($runId);
+                } catch (\Throwable $e) {
+                    $this->logFailure($e);
+                }
             }
         } catch (\Throwable $e) {
             $this->logFailure($e);

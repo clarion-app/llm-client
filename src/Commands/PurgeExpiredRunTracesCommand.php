@@ -94,6 +94,12 @@ class PurgeExpiredRunTracesCommand extends Command
                 ->whereIn('run_id', $chunk)
                 ->delete();
 
+            // A run's status-message record goes with it (ephemeral operational
+            // data, not a ledger table).
+            DB::table('agent_run_status_messages')
+                ->whereIn('run_id', $chunk)
+                ->delete();
+
             $deletedAssociations += DB::table('agent_run_messages')
                 ->whereIn('run_id', $chunk)
                 ->delete();

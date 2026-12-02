@@ -586,6 +586,21 @@ class RunTraceRecorder
         }
 
         $this->broadcast(fn () => event(new RunUpdated($runId)));
+        $this->nudgeProgress($runId);
+    }
+
+    /**
+     * Ask for a progress update for the run. Called straight after the
+     * broadcast and independent of it (a failed broadcast must not skip it),
+     * in its own try/catch: it can never change what the caller does.
+     */
+    private function nudgeProgress(string $runId): void
+    {
+        try {
+            app(RunProgressNudge::class)->nudge($runId);
+        } catch (\Throwable $e) {
+            // The nudge never throws; this is the caller's own guarantee.
+        }
     }
 
     /**
@@ -740,6 +755,7 @@ class RunTraceRecorder
             $this->enqueueForwarding($runId);
 
             $this->broadcast(fn () => event(new RunUpdated($runId)));
+            $this->nudgeProgress($runId);
 
             // Link reply message if provided (done after the run close so the run is terminal first)
             if ($replyMessageId !== null) {

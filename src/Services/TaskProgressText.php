@@ -254,7 +254,7 @@ class TaskProgressText
         if ($this->terminal($progress)) {
             $details = ($progress['state'] ?? null) === 'failed' ? '; the details are in this chat.' : '.';
 
-            return 'Took '.$elapsed.$details;
+            return 'Took '.$elapsed.$suffix.$details;
         }
         if ($this->quiescent($progress) && ! $live) {
             $started = $this->time($progress['started_at'] ?? null);
