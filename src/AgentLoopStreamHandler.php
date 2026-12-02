@@ -647,6 +647,15 @@ class AgentLoopStreamHandler extends HandleHttpStreamResponse
                 'content' => $this->reply ?: '',
             ]);
             event(new NewConversationMessageEvent($conversationId, $this->message->id));
+
+            // A turn made only of tool calls streamed no text, so no partial
+            // row names this one yet. Name it now: a resume of this step
+            // reuses the row instead of opening a second one.
+            if ($this->stepId !== null) {
+                $stepId = $this->stepId;
+                $messageId = $this->message->id;
+                $this->checkpoint(fn () => app(\ClarionApp\LlmClient\Services\RunCheckpoint::class)->recordPartialMessage($stepId, $messageId));
+            }
         }
 
         $toolResults = [];

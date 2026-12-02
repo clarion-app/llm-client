@@ -239,6 +239,31 @@ class ResumeFaultInjectionStreamTest extends AssembledSystemTestCase
     }
 
     #[Test]
+    public function a_resumed_streamed_tool_step_leaves_one_assistant_message_not_two(): void
+    {
+        $this->scenario = 'fault_stream_t7_one_row';
+        $this->setupJourney();
+        $conversation = $this->conversationFor('stream');
+
+        $this->send('stream', $conversation, 'Write to the ledger.')->assertStatus(201);
+
+        // A model turn made only of tool calls has no streamed text, so its
+        // assistant row is opened when the tools start, not by a delta.
+        $this->killAt('after_tool_effect', 1, fn () => $this->playTurn(0, '', [
+            ['id' => 'call_write', 'name' => 'execute_operation', 'arguments' => ['operationId' => 'ledger.write']],
+        ], self::USAGE));
+
+        $this->resumeRun($conversation);
+
+        $rows = Message::where('conversation_id', $conversation->id)
+            ->where('role', 'assistant')
+            ->get()
+            ->reject(fn (Message $m) => ($m->tool_data['kind'] ?? null) === 'task_resume_notice');
+        $this->assertCount(1, $rows, 'the resumed step has one assistant message: the one the interrupted stream opened');
+        $this->assertNotEmpty($rows->first()->tool_data['tool_calls'] ?? null, 'and it carries the step\'s tool calls');
+    }
+
+    #[Test]
     public function a_killed_streamed_tool_call_after_the_record_is_completed(): void
     {
         $this->scenario = 'fault_stream_t7_after_recorded';

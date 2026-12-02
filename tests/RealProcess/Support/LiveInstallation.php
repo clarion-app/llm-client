@@ -154,8 +154,8 @@ final class LiveInstallation
     // Waiting and reading
     // ------------------------------------------------------------------
 
-    /** Poll every 250 ms; on timeout fail with the description and the tail of every log. */
-    public function waitUntil(callable $condition, float $seconds, string $what): void
+    /** Poll every 250 ms (or `$intervalSeconds`); on timeout fail with the description and the tail of every log. */
+    public function waitUntil(callable $condition, float $seconds, string $what, float $intervalSeconds = 0.25): void
     {
         $deadline = microtime(true) + $seconds;
         while (true) {
@@ -165,7 +165,7 @@ final class LiveInstallation
             if (microtime(true) >= $deadline) {
                 Assert::fail("Timed out after {$seconds}s waiting for: {$what}\n" . $this->logTails());
             }
-            usleep(250_000);
+            usleep((int) round($intervalSeconds * 1_000_000));
         }
     }
 

@@ -421,7 +421,13 @@ class RunCheckpoint
             ->where(fn ($q) => $this->heldOrReleased($q))
             ->update($set);
 
-        if ($affected === 0 && DB::table('agent_runs')->where('id', $runId)->exists()) {
+        // A write that changes nothing (a released lease, a state that is not
+        // `resuming`) is reported by the engine as zero changed rows, which
+        // is not a lost lease. The lease is lost only when the run is no
+        // longer one this process holds or that is released and not swept.
+        if ($affected === 0
+            && DB::table('agent_runs')->where('id', $runId)->exists()
+            && !DB::table('agent_runs')->where('id', $runId)->where(fn ($q) => $this->heldOrReleased($q))->exists()) {
             throw new LeaseLost();
         }
     }

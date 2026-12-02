@@ -59,6 +59,15 @@ use Illuminate\Support\Facades\RateLimiter;
 
 class LlmClientServiceProvider extends ClarionPackageServiceProvider
 {
+    /**
+     * How long the overlap mutex of a recovery sweep lasts. A scheduler
+     * process killed while a sweep runs never releases it, and the
+     * framework's default (a day) would then skip the sweep on every tick
+     * for a day. A sweep takes seconds, so a minute is ample for a live one and
+     * lets a dead one's mutex lapse by the scheduler's next tick or two.
+     */
+    private const SWEEP_MUTEX_MINUTES = 1;
+
     public function boot(): void
     {
         parent::boot();
@@ -184,7 +193,7 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             $schedule->command('llm-client:end-idle-conversations')
                 ->everyFiveMinutes()
-                ->withoutOverlapping();
+                ->withoutOverlapping(self::SWEEP_MUTEX_MINUTES);
 
             // Purge expired context management metrics daily.
             // User summaries are lifetime rollups and are always exempted.
@@ -195,34 +204,34 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
             // Resolve abandoned (stale in_progress) agent runs every five minutes.
             $schedule->command('llm-client:resolve-abandoned-runs')
                 ->everyFiveMinutes()
-                ->withoutOverlapping();
+                ->withoutOverlapping(self::SWEEP_MUTEX_MINUTES);
 
             // Detect interrupted (lease-expired) agent runs every minute and
             // resume them in their own run, from their newest checkpoint.
             $schedule->command('llm-client:resume-interrupted-runs')
                 ->everyMinute()
-                ->withoutOverlapping();
+                ->withoutOverlapping(self::SWEEP_MUTEX_MINUTES);
 
             // Show task progress on messaging channels: a first message that
             // is due, a status message due by its interval, the closing
             // update of a task that ended, and repair of a lost nudge.
             $schedule->command('llm-client:emit-run-progress')
                 ->everyMinute()
-                ->withoutOverlapping();
+                ->withoutOverlapping(self::SWEEP_MUTEX_MINUTES);
 
             // Re-drive agent questions that were resolved but whose run never
             // resumed (the resolving process died first) every minute, so a
             // paused task waits at most a minute past the grace window.
             $schedule->command('llm-client:resolve-expired-questions')
                 ->everyMinute()
-                ->withoutOverlapping();
+                ->withoutOverlapping(self::SWEEP_MUTEX_MINUTES);
 
             // Release cost reservations left held by a process that never
             // resolved them itself -- a crashed worker (US2, research.md
             // D6) -- every five minutes.
             $schedule->command('llm-client:release-abandoned-reservations')
                 ->everyFiveMinutes()
-                ->withoutOverlapping();
+                ->withoutOverlapping(self::SWEEP_MUTEX_MINUTES);
 
             // Resolve stalled (stale in_progress) eval runs every five
             // minutes — the automatic half of research.md D8's
@@ -230,7 +239,7 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
             // notice and manually resume every interrupted run.
             $schedule->command('llm-client:resolve-stalled-eval-runs')
                 ->everyFiveMinutes()
-                ->withoutOverlapping();
+                ->withoutOverlapping(self::SWEEP_MUTEX_MINUTES);
 
             // Force-finalize stalled concurrent delegation batch members,
             // and (110-delegation-deadlock-timeout, US2/US3, research.md
@@ -242,7 +251,7 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
             // parent's own process dying before that check ever runs.
             $schedule->command('llm-client:resolve-stalled-delegations')
                 ->everyFiveMinutes()
-                ->withoutOverlapping();
+                ->withoutOverlapping(self::SWEEP_MUTEX_MINUTES);
 
             // Restart-survival sweep for managed tasks (103-manager-agent,
             // US4, research.md D7): resumes a task whose worker died
@@ -252,7 +261,7 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
             // resumed forever.
             $schedule->command('llm-client:resolve-stalled-managed-tasks')
                 ->everyFiveMinutes()
-                ->withoutOverlapping();
+                ->withoutOverlapping(self::SWEEP_MUTEX_MINUTES);
 
             // Crash-recovery sweep for sequence pipeline runs
             // (105-stage-pipeline, US4, research.md D6): re-dispatches a
@@ -263,7 +272,7 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
             // SequenceService::resumeSafety() idempotency check.
             $schedule->command('llm-client:resolve-stalled-sequence-runs')
                 ->everyFiveMinutes()
-                ->withoutOverlapping();
+                ->withoutOverlapping(self::SWEEP_MUTEX_MINUTES);
 
             // Purge expired agent run traces daily.
             $schedule->command('llm-client:purge-run-traces')

@@ -944,8 +944,13 @@ class ConsensusService
      */
     protected function createJudgeConversation(ConsensusRequest $request): Conversation
     {
+        // The column has no default; the judge's own model is what the call will use.
+        $judge = app(RoleResolver::class)->resolve(ModelRole::Judge, null);
+
         return Conversation::create([
             'user_id' => $request->owner_user_id,
+            'server_id' => $judge->hasEffectiveModel() ? $judge->server->id : null,
+            'model' => $judge->hasEffectiveModel() ? $judge->model : '',
             'title' => 'consensus-reconciliation:'.$request->id,
             'character' => 'Clarion',
             'channel' => 'consensus-reconciliation',

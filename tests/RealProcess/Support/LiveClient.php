@@ -15,8 +15,11 @@ final class LiveClient
 
     private Client $http;
 
+    private string $webUrl;
+
     public function __construct(string $webUrl, private readonly string $token, float $timeoutSeconds = 120)
     {
+        $this->webUrl = rtrim($webUrl, '/');
         $this->http = new Client([
             'base_uri' => rtrim($webUrl, '/') . self::PREFIX . '/',
             'http_errors' => false,
@@ -71,6 +74,50 @@ final class LiveClient
         }
 
         return $this->http->post('consensus-requests', ['json' => $body]);
+    }
+
+    /**
+     * `POST consensus-requests` sent without waiting for the answer: the request is written to an open
+     * socket and the socket returned, so a situation can act on the installation while the web front is
+     * still inside the request (and kill it). Close the socket with `fclose()`.
+     *
+     * @return resource
+     */
+    public function consensusDetached(string $question, string $conversationId)
+    {
+        return $this->postDetached('consensus-requests', ['question' => $question, 'conversation_id' => $conversationId]);
+    }
+
+    /**
+     * `POST agent` (the synchronous path, the one that delegates to helpers) sent without waiting for
+     * the answer. Close the socket with `fclose()` when done.
+     *
+     * @return resource
+     */
+    public function askAgentDetached(string $message, string $conversationId)
+    {
+        return $this->postDetached('agent', ['message' => $message, 'conversation_id' => $conversationId]);
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @return resource
+     */
+    private function postDetached(string $path, array $body)
+    {
+        $parts = parse_url($this->webUrl);
+        $socket = stream_socket_client('tcp://' . $parts['host'] . ':' . $parts['port'], $errno, $error, 10);
+        if ($socket === false) {
+            throw new \RuntimeException("could not connect to the web front: {$error}");
+        }
+        $json = json_encode($body, JSON_THROW_ON_ERROR);
+        fwrite($socket, 'POST ' . self::PREFIX . "/{$path} HTTP/1.1\r\n"
+            . "Host: {$parts['host']}:{$parts['port']}\r\n"
+            . "Authorization: Bearer {$this->token}\r\n"
+            . "Accept: application/json\r\nContent-Type: application/json\r\n"
+            . 'Content-Length: ' . strlen($json) . "\r\nConnection: close\r\n\r\n" . $json);
+
+        return $socket;
     }
 
     /** `PATCH conversation/{id}/task-budget`. @param array<string, mixed> $ceilings max_steps and/or max_spend */
