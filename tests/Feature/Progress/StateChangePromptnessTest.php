@@ -201,6 +201,30 @@ class StateChangePromptnessTest extends TestCase
         Queue::assertPushed(EmitRunProgressJob::class, fn (EmitRunProgressJob $job) => $job->runId === $runId);
     }
 
+    /**
+     * The abandonment sweep ends a task with its own UPDATE, not through
+     * closeRun(), so it must ask for the closing update itself: the status
+     * message must not read "working" until the next progress sweep.
+     */
+    #[Test]
+    public function a_task_the_abandonment_sweep_ends_pushes_the_emission_job(): void
+    {
+        $adapter = new RecordingProgressDelivery('telegram');
+        $this->registerProgressAdapter($adapter);
+        $runId = $this->startMessagingRun();
+        $this->advance(61);
+        $this->emit($runId);
+        $this->assertNotNull($this->statusRow($runId)?->message_ref, 'precondition: the status message was sent');
+
+        $this->advance(2 * 3600);
+        Queue::fake([EmitRunProgressJob::class]);
+
+        $this->artisan('llm-client:resolve-abandoned-runs')->assertSuccessful();
+
+        $this->assertSame('abandoned', DB::table('agent_runs')->where('id', $runId)->value('end_state'), 'precondition: the sweep ended the task');
+        Queue::assertPushed(EmitRunProgressJob::class, fn (EmitRunProgressJob $job) => $job->runId === $runId);
+    }
+
     #[Test]
     public function the_job_is_pushed_after_commit_on_the_progress_queue(): void
     {

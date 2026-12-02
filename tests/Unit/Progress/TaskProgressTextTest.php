@@ -210,6 +210,19 @@ class TaskProgressTextTest extends TestCase
     }
 
     #[Test]
+    public function a_structured_summary_never_carries_a_percentage(): void
+    {
+        $progress = $this->progress([
+            'structure' => ['kind' => 'stages', 'completed' => 2, 'total' => 5, 'label' => 'stage 3 of 5'],
+            'remaining' => null,
+        ]);
+
+        foreach ([$this->text()->summary($progress), $this->text()->finalSummary($progress), $this->text()->statusReply($progress, 0)] as $text) {
+            $this->assertStringNotContainsString('%', $text);
+        }
+    }
+
+    #[Test]
     public function elapsed_time_is_in_minutes_then_hours_and_minutes_with_the_resume_count(): void
     {
         $long = $this->text()->summary($this->progress());

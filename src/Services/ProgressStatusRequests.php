@@ -100,9 +100,11 @@ class ProgressStatusRequests implements ProgressStatusRequestsContract
                 app(RunProgressEmitter::class)->emit((string) $run->id, true);
             }
 
-            $run = AgentRun::find($run->id) ?? $run;
-            if ($run->end_state !== RunEndState::InProgress) {
-                return $this->text->refreshEnded((string) ($this->progress->forRun($run)['state'] ?? 'finished'));
+            // Ended for progress (a stopped task whose run is still closing
+            // included): the acknowledgement names the ending.
+            $progress = $this->progress->forRun(AgentRun::find($run->id) ?? $run);
+            if (ProgressEmissionPolicy::isTerminal($progress)) {
+                return $this->text->refreshEnded((string) ($progress['state'] ?? 'finished'));
             }
 
             return $this->text->refreshAcknowledged();

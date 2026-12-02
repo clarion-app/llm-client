@@ -169,6 +169,16 @@ class ResolveAbandonedRunsCommand extends Command
                     'resolved by sweep: no activity for ' . $minutes . ' minutes',
                 );
 
+                // closeRun() would have asked for the task's closing progress
+                // update; this bulk path asks for it itself, so a status
+                // message on a messaging channel stops reading "working" now.
+                // Isolated: a failed request never undoes the resolution.
+                try {
+                    app(\ClarionApp\LlmClient\Services\RunProgressNudge::class)->nudge($runId);
+                } catch (\Throwable $e) {
+                    // The nudge never throws; this is the sweep's own guarantee.
+                }
+
                 Log::info('Abandoned run resolved', [
                     'run_id' => $runId,
                     'started_at' => $startedAt,

@@ -131,6 +131,39 @@ class EmitRunProgressCommandTest extends TestCase
         $this->assertNotContains($runId, $pushed, 'and there is nothing left to push for');
     }
 
+    /**
+     * Deleting a conversation stops its task. A status message already shown
+     * in the chat must still be closed (it would otherwise read "working"
+     * for ever), and its row must then be left alone by every later sweep.
+     */
+    #[Test]
+    public function a_status_message_whose_conversation_is_deleted_mid_task_is_closed_and_then_left_alone(): void
+    {
+        $runId = $this->startMessagingRun();
+        $this->advance(60);
+        $this->emit($runId);
+        $ref = $this->statusRow($runId)->message_ref;
+        $this->assertNotNull($ref, 'precondition: the status message was sent');
+
+        $this->advance(10);
+        $this->actingAs($this->progressOwner, 'api')
+            ->deleteJson('/api/clarion-app/llm-client/conversation/'.$this->progressConversation->id)
+            ->assertStatus(204);
+
+        // The queue worker runs the job the stop asked for.
+        $this->emit($runId);
+
+        $last = $this->adapter->lastCall();
+        $this->assertSame('edit', $last['kind'], 'the status message is edited, not left as it was');
+        $this->assertSame($ref, $last['ref']);
+        $this->assertTrue($last['presentation']->final, 'it is the closing edit');
+        $this->assertStringContainsString('Stopped', $last['text']);
+        $this->assertNotNull($this->statusRow($runId)->finalized_at, 'the row is closed');
+
+        $this->advance(120);
+        $this->assertNotContains($runId, $this->sweep(), 'a closed row is never pushed again');
+    }
+
     #[Test]
     public function the_sweep_is_scheduled_every_minute_without_overlapping(): void
     {

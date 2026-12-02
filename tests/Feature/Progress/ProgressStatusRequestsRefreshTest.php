@@ -113,6 +113,29 @@ class ProgressStatusRequestsRefreshTest extends TestCase
         $this->assertCount($calls, $this->adapter->calls, 'the closed message is not touched');
     }
 
+    /**
+     * A stopped task is over for progress as soon as the stop is recorded,
+     * while its run may still be closing (its action has not returned yet).
+     * Its status message was closed, so a tap must say it was stopped, not
+     * claim to have refreshed anything.
+     */
+    #[Test]
+    public function a_stopped_task_still_closing_is_acknowledged_as_stopped_and_nothing_is_edited(): void
+    {
+        $runId = $this->runWithStatusMessage();
+        $this->advance(10);
+        app(\ClarionApp\LlmClient\Services\RunCancellation::class)->cancelForConversation($this->progressConversation, 'conversation_ended');
+        $this->emit($runId);
+        $this->assertNotNull($this->statusRow($runId)->finalized_at, 'precondition: the status message is closed');
+        $this->assertSame('in_progress', \Illuminate\Support\Facades\DB::table('agent_runs')->where('id', $runId)->value('end_state'), 'precondition: the run is still closing');
+        $calls = count($this->adapter->calls);
+
+        $answer = $this->requests()->refresh((string) $this->progressOwner->id, $runId);
+
+        $this->assertSame($this->text()->refreshEnded('cancelled'), $answer, 'the acknowledgement names the ending');
+        $this->assertCount($calls, $this->adapter->calls, 'the closed message is not touched');
+    }
+
     #[Test]
     public function a_task_someone_else_owns_gets_the_neutral_answer_and_no_adapter_call(): void
     {

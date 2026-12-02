@@ -438,6 +438,32 @@ class EmitRunProgressJobTest extends TestCase
     }
 
     #[Test]
+    public function a_channel_that_refuses_every_edit_still_costs_at_most_three_calls_in_one_run_of_the_job(): void
+    {
+        $runId = $this->runWithStatusMessage();
+        $this->advance(60);
+        $this->setStepsCompleted($runId, 5);
+        $before = count($this->adapter->calls);
+
+        // The edit is refused, the replacement is sent while the state changes, and the repeat's edit is refused
+        // again: a fourth call (another replacement) must not be made.
+        $this->adapter->script(ProgressDelivery::notEditable('gone'), ProgressDelivery::sent('ref-2'), ProgressDelivery::notEditable('gone again'));
+        $paused = false;
+        $this->adapter->onCall = function (string $kind) use ($runId, &$paused): void {
+            if ($kind === 'send' && !$paused) {
+                $paused = true;
+                $this->pauseForUser($runId);
+            }
+        };
+
+        $this->emit($runId);
+
+        $made = array_slice($this->adapter->progressCalls(), $before);
+        $this->assertSame(['edit', 'send', 'edit'], array_column($made, 'kind'), 'no fourth call is made');
+        $this->assertLessThanOrEqual(3, count($made));
+    }
+
+    #[Test]
     public function the_job_is_declared_to_fit_its_adapter_calls_and_never_to_pile_up(): void
     {
         $job = new EmitRunProgressJob('0b6b7c5e-3d6f-4c0e-9a55-1c3a3f2b8e77');

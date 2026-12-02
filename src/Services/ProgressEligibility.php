@@ -27,9 +27,10 @@ class ProgressEligibility
             return null;
         }
 
+        $hasStatusMessage = null;
         if ($run->end_state === RunEndState::InProgress) {
             // eligible by state
-        } elseif (!DB::table('agent_run_status_messages')->where('run_id', $run->id)->exists()) {
+        } elseif (!($hasStatusMessage = $this->hasStatusMessage($run))) {
             return null;
         }
 
@@ -38,6 +39,13 @@ class ProgressEligibility
         }
 
         $conversation = Conversation::find($run->conversation_id);
+        if ($conversation === null && ($hasStatusMessage ?? $this->hasStatusMessage($run))) {
+            // A conversation deleted after its status message was shown (the
+            // deletion stops the task): that message must still be closed, so
+            // the deleted conversation is still where it lives. No first
+            // message is ever sent for one.
+            $conversation = Conversation::withTrashed()->find($run->conversation_id);
+        }
         if ($conversation === null || (string) ($conversation->channel ?? 'web') === 'web') {
             return null;
         }
@@ -48,6 +56,11 @@ class ProgressEligibility
         }
 
         return $conversation;
+    }
+
+    private function hasStatusMessage(AgentRun $run): bool
+    {
+        return DB::table('agent_run_status_messages')->where('run_id', $run->id)->exists();
     }
 
     /**
