@@ -185,7 +185,12 @@ class RunProgressQueryTest extends TestCase
         $this->seedStep($runId, 1, 'completed', 'committed');
         $this->seedStep($runId, 2, 'in_progress', 'open');
 
-        $this->assertSame(['kind' => 'waiting_for_model'], $this->progress($runId)['activity']);
+        $activity = $this->progress($runId)['activity'];
+        $this->assertSame('waiting_for_model', $activity['kind']);
+        $this->assertSame(['kind', 'started_at', 'last_alive_at', 'silent_since'], array_keys($activity));
+        $this->assertSame('2026-10-12T10:00:00.000000Z', $activity['started_at'], 'the open step start');
+        $this->assertNull($activity['last_alive_at'], 'no beat has been recorded');
+        $this->assertSame($activity['started_at'], $activity['silent_since'], 'the clock is long past the threshold, counted from the start');
     }
 
     #[Test]

@@ -76,7 +76,7 @@ class RunProgressEndpointTest extends TestCase
         $body = $this->progressOf($this->owner, $runId)->assertStatus(200)->json();
 
         $this->assertSame(
-            ['run_id', 'state', 'activity', 'steps_completed', 'structure', 'remaining', 'allowance', 'started_at', 'elapsed_ms', 'last_progress_at', 'resume_count', 'interrupted_at', 'next_attempt_at'],
+            ['run_id', 'state', 'waiting_on', 'activity', 'steps_completed', 'structure', 'remaining', 'allowance', 'started_at', 'elapsed_ms', 'last_progress_at', 'resume_count', 'interrupted_at', 'next_attempt_at', 'end_detail', 'ended_at'],
             array_keys($body),
         );
         $this->assertSame($runId, $body['run_id']);
@@ -162,7 +162,11 @@ class RunProgressEndpointTest extends TestCase
 
         $body = $this->progressOf($this->owner, $runId)->assertStatus(200)->json();
         $this->assertSame('working', $body['state']);
-        $this->assertSame(['kind' => 'running_tool', 'label' => 'ledger.write'], $body['activity']);
+        $this->assertSame(['kind', 'label', 'started_at', 'last_alive_at', 'silent_since'], array_keys($body['activity']));
+        $this->assertSame('running_tool', $body['activity']['kind']);
+        $this->assertSame('ledger.write', $body['activity']['label']);
+        $this->assertNotNull($body['activity']['started_at'], 'the started call carries its start time');
+        $this->assertNull($body['activity']['silent_since'], 'a call that has just started is not silent');
         $this->assertSame(1, $body['steps_completed'], 'the running step is not counted');
         $this->assertStringNotContainsString('secret-entry', (string) json_encode($body));
 
