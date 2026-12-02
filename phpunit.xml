@@ -23,6 +23,9 @@
         <testsuite name="RealSpecKit">
             <directory>tests/RealSpecKit</directory>
         </testsuite>
+        <testsuite name="RealProcess">
+            <directory>tests/RealProcess</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
