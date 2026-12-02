@@ -1191,5 +1191,33 @@ return [
         // D11: resume_options is bounded to this many bytes.
         'max_options_bytes' => 65536,
     ],
+
+    // Progress on every channel: the status message a messaging-channel task
+    // shows and the sign of life of a long single action.
+    'progress' => [
+        // Master switch for messaging progress; the web view is unaffected.
+        'enabled' => (bool) filter_var(env('LLM_CLIENT_PROGRESS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        // A task that ends within this many seconds never shows a status message.
+        'quiet_period_seconds' => (int) env('LLM_CLIENT_PROGRESS_QUIET_SECONDS', 60),
+        // The status message is edited at most this often.
+        'edit_interval_seconds' => (int) env('LLM_CLIENT_PROGRESS_EDIT_INTERVAL_SECONDS', 60),
+        // On a channel that cannot edit, a new message is added at most this often.
+        'append_interval_seconds' => (int) env('LLM_CLIENT_PROGRESS_APPEND_INTERVAL_SECONDS', 900),
+        // A running action stamps its sign of life at most this often.
+        'liveness_interval_seconds' => (int) env('LLM_CLIENT_PROGRESS_LIVENESS_SECONDS', 30),
+        // No sign of life for this long reads as silence. Keep it below
+        // resume.detection_window_seconds; a boot warning logs if not.
+        'silence_threshold_seconds' => (int) env('LLM_CLIENT_PROGRESS_SILENCE_SECONDS', 180),
+        // How long an ended task is still named when asked about.
+        'recent_end_hours' => 24,
+        // Emission claim length; must exceed the emit job's timeout (45 s).
+        'claim_seconds' => 60,
+        // Failed edits in a row before the task switches to new messages.
+        'edit_failures_before_append' => 3,
+        // Cap of one summary, in characters.
+        'max_summary_chars' => 1000,
+        // Queue of the emission job; a dedicated worker is recommended.
+        'queue' => env('LLM_CLIENT_PROGRESS_QUEUE', 'default'),
+    ],
 ];
 

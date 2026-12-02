@@ -59,9 +59,6 @@ class AgentQuestionService
     /** Assistant-role messages the system writes, which are never the agent replying to anyone. */
     public const SYSTEM_NOTICE_KINDS = [self::KIND_NOTICE, self::KIND_TASK_BUDGET_NOTICE, self::KIND_TASK_BUDGET_REPORT, self::KIND_TASK_RESUME_NOTICE];
 
-    /** Length of the `agent_questions.delivery_failure_reason` column. */
-    private const MAX_FAILURE_REASON_CHARS = 512;
-
     /**
      * Turn a validated `ask_user` call into a pending question.
      *
@@ -826,14 +823,7 @@ class AgentQuestionService
      */
     private static function recordableReason(string $reason): string
     {
-        $reason = (string) preg_replace('~/bot\d+:[A-Za-z0-9_-]+~', '/bot[bot token]', $reason);
-        $reason = (string) preg_replace('~\b\d{5,}:[A-Za-z0-9_-]{20,}~', '[bot token]', $reason);
-
-        if (mb_strlen($reason) > self::MAX_FAILURE_REASON_CHARS) {
-            $reason = mb_substr($reason, 0, self::MAX_FAILURE_REASON_CHARS - 1).'…';
-        }
-
-        return $reason;
+        return \ClarionApp\LlmClient\Support\RecordableReason::of($reason);
     }
 
     /**

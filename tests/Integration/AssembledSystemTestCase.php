@@ -225,6 +225,9 @@ abstract class AssembledSystemTestCase extends TestCase
                 $table->timestamp('next_attempt_at', 6)->nullable();
                 $table->timestamp('cancelled_at', 6)->nullable();
 
+                // Progress on every channel: the run's last sign of life.
+                $table->timestamp('last_alive_at', 6)->nullable();
+
                 $table->index('conversation_id');
                 $table->index(['user_id', 'started_at']);
                 $table->index(['end_state', 'started_at']);

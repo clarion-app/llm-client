@@ -71,6 +71,19 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
             \Illuminate\Support\Facades\Log::warning('llm-client: resume is enabled but run tracing is disabled; runs cannot be checkpointed and will not be resumable.');
         }
 
+        // A silence threshold at or beyond the detection window could never
+        // fire before resume detection acts on the same run. A
+        // misconfiguration must never stop boot.
+        try {
+            $silence = (int) config('llm-client.progress.silence_threshold_seconds', 180);
+            $window = (int) config('llm-client.resume.detection_window_seconds', 300);
+            if ($silence >= $window) {
+                \Illuminate\Support\Facades\Log::warning('llm-client: progress.silence_threshold_seconds ('.$silence.') is not below resume.detection_window_seconds ('.$window.'); a silent task will be treated as interrupted before it is reported as silent.');
+            }
+        } catch (\Throwable) {
+            // Logging or config trouble is not a reason to refuse to boot.
+        }
+
         $this->loadMigrationsFrom(__DIR__.'/Migrations');
 
         $this->app->booted(function () {

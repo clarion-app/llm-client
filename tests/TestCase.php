@@ -716,6 +716,9 @@ abstract class TestCase extends BaseTestCase
                 $table->timestamp('next_attempt_at', 6)->nullable();
                 $table->timestamp('cancelled_at', 6)->nullable();
 
+                // Progress on every channel: the run's last sign of life.
+                $table->timestamp('last_alive_at', 6)->nullable();
+
                 $table->index('conversation_id');
                 $table->index(['user_id', 'started_at']);
                 $table->index(['end_state', 'started_at']);
@@ -865,6 +868,36 @@ abstract class TestCase extends BaseTestCase
                 $table->timestamp('created_at', 6);
 
                 $table->index(['run_id', 'created_at']);
+            });
+        }
+
+        // agent_run_status_messages table (for the progress status message and its emission limits).
+        if (!Schema::hasTable('agent_run_status_messages')) {
+            Schema::create('agent_run_status_messages', function (Blueprint $table) {
+                $table->uuid('id')->primary();
+                $table->uuid('run_id')->unique();
+                $table->uuid('conversation_id');
+                $table->string('channel', 50);
+                $table->string('mode', 8);
+                $table->string('message_ref', 255)->nullable();
+                $table->unsignedSmallInteger('messages_sent')->default(0);
+                $table->unsignedInteger('edits')->default(0);
+                $table->string('last_state', 32)->nullable();
+                $table->char('last_signature', 64)->nullable();
+                $table->timestamp('last_emitted_at', 6)->nullable();
+                $table->timestamp('last_refreshed_at', 6)->nullable();
+                $table->unsignedTinyInteger('consecutive_edit_failures')->default(0);
+                $table->unsignedInteger('failures')->default(0);
+                $table->string('last_failure_reason', 512)->nullable();
+                $table->timestamp('last_failure_at', 6)->nullable();
+                $table->uuid('claim_token')->nullable();
+                $table->timestamp('claimed_until', 6)->nullable();
+                $table->timestamp('finalized_at', 6)->nullable();
+                $table->timestamp('created_at', 6)->nullable();
+                $table->timestamp('updated_at', 6)->nullable();
+
+                $table->index(['finalized_at', 'claimed_until']);
+                $table->index('conversation_id');
             });
         }
 

@@ -51,6 +51,7 @@ class AgentRun extends Model
         'provider_first_failure_at',
         'next_attempt_at',
         'cancelled_at',
+        'last_alive_at',
     ];
 
     protected $casts = [
@@ -74,6 +75,7 @@ class AgentRun extends Model
         'provider_first_failure_at' => 'datetime',
         'next_attempt_at' => 'datetime',
         'cancelled_at' => 'datetime',
+        'last_alive_at' => 'datetime:Y-m-d H:i:s.u',
         'consecutive_interruptions' => 'integer',
         'resume_count' => 'integer',
         'provider_attempts' => 'integer',
