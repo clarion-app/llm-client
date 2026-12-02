@@ -36,9 +36,8 @@ use Tests\TestCase;
  * closing the run), the state in the progress endpoint's body must be the
  * state whose headline begins the progress text rendered from the same view.
  *
- * The presentation the emission job hands a messaging adapter is the third
- * place the state is named; the reply to a status request is added with the
- * status-request tests.
+ * The presentation the emission job hands a messaging adapter, and the reply
+ * to a status request, are the other places the state is named.
  */
 class ProgressParityTest extends TestCase
 {
@@ -198,7 +197,26 @@ class ProgressParityTest extends TestCase
             }
         }
 
-        // TODO (status-request tests): the reply to a status request for this run names the same state.
+        // The reply to "/status" is the third place the state is named. A task still in progress is answered
+        // with the same headline; a task that has ended is answered as "nothing is running" and says how it ended.
+        $reply = $this->actingAs($this->owner, 'api')
+            ->postJson('/api/clarion-app/llm-client/agent', ['message' => '/status', 'channel' => $this->channel, 'conversation_id' => (string) $this->conversation->id])
+            ->assertStatus(200)
+            ->json();
+        $this->assertSame('progress_status', $reply['status']);
+        $replyLine = explode("\n", $reply['content'])[0];
+        $this->assertStringStartsWith('Task status', $replyLine);
+        if (in_array($scenario, ['finished', 'failed', 'cancelled'], true)) {
+            $ending = ['finished' => 'finished', 'failed' => 'error', 'cancelled' => 'stopped'][$scenario];
+            $this->assertStringContainsStringIgnoringCase($ending, $reply['content'], "the reply says how the task ended ({$scenario})");
+            if ($scenario !== 'cancelled') {
+                $this->assertFalse($reply['in_progress']);
+            }
+        } else {
+            $this->assertSame($line, $replyLine, 'the reply to a status request has the same headline as the status text');
+            $this->assertStringContainsString(self::SYMBOL[$scenario], $replyLine);
+            $this->assertTrue($reply['in_progress']);
+        }
     }
 
     #[Test]

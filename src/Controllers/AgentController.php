@@ -8,7 +8,12 @@ use ClarionApp\LlmClient\Exceptions\RateLimitExceededException;
 use ClarionApp\LlmClient\Models\AgentQuestion;
 use ClarionApp\LlmClient\Models\Conversation;
 use ClarionApp\LlmClient\Services\AgentLoopService;
+use ClarionApp\LlmClient\Models\AgentRun;
+use ClarionApp\LlmClient\Models\Message;
 use ClarionApp\LlmClient\Services\LateReplyNotifier;
+use ClarionApp\LlmClient\Contracts\ProgressStatusRequests;
+use ClarionApp\LlmClient\Services\ProgressStatusDirective;
+use ClarionApp\LlmClient\Services\TaskNoticePoster;
 use ClarionApp\LlmClient\Services\QuestionAnswerIntake;
 use ClarionApp\LlmClient\Services\QuestionResumer;
 use ClarionApp\LlmClient\Services\RoleResolver;
@@ -28,6 +33,17 @@ class AgentController extends Controller
 {
     public function __invoke(Request $request)
     {
+        // Taken before any work, so a caller's stated wait counts the whole request.
+        $startedAt = now();
+
+        // "/status" is answered first, on a validation of its own: the full
+        // rules below would refuse an absent conversation id with a 422 while
+        // a foreign one passes, and the two must not differ.
+        $rawMessage = $request->input('message');
+        if (is_string($rawMessage) && ProgressStatusDirective::matches($rawMessage)) {
+            return $this->progressStatusResponse($request);
+        }
+
         // `message` may be blank only so a blank reply to a pending question
         // can be refused with answer_required; without a pending question a
         // blank message is the same validation error it always was.
@@ -35,6 +51,7 @@ class AgentController extends Controller
             'message' => 'present|nullable|string',
             'conversation_id' => 'nullable|string|exists:conversations,id',
             'channel' => ['nullable', 'string', 'max:50', 'regex:/^[a-z0-9_-]+$/'],
+            'reply_wait_seconds' => ['sometimes', 'integer', 'min:1', 'max:600'],
             'task_budget' => ['sometimes', 'nullable', 'array'],
         ] + TaskBudgetController::rules('task_budget.'));
 
@@ -42,6 +59,12 @@ class AgentController extends Controller
         $channel = $validated['channel'] ?? 'web';
         $message = (string) ($validated['message'] ?? '');
         $bodyBudget = $validated['task_budget'] ?? null;
+        $replyWait = isset($validated['reply_wait_seconds']) ? (int) $validated['reply_wait_seconds'] : null;
+        if ($replyWait !== null) {
+            // The task runs to its end whether or not the caller is still
+            // listening; its reply is pushed through the channel if not.
+            ignore_user_abort(true);
+        }
 
         // A "/budget" line is read first — before the message can be taken
         // as an answer or refused while the conversation is busy: changing
@@ -240,7 +263,14 @@ class AgentController extends Controller
             ], 500);
         }
 
+        if ($replyWait !== null && $this->callerHasGone($startedAt, $replyWait) && $this->replyNeedsPush($result)) {
+            if ($this->pushReply($conversation, $result)) {
+                $result = ['status' => 'delivered_by_channel', 'content' => '', 'message_id' => $result['message_id'] ?? null];
+            }
+        }
+
         $statusCode = match ($result['status'] ?? 'error') {
+            'delivered_by_channel' => 200,
             'completed' => 200,
             'confirmation_required' => 202,
             // The agent asked the user a question, already delivered through
@@ -295,6 +325,87 @@ class AgentController extends Controller
         }
 
         return response()->json($response, $statusCode);
+    }
+
+    /**
+     * The reply to "/status": the current state of the user's task from
+     * recorded state alone. Nothing is written and nothing is run.
+     */
+    private function progressStatusResponse(Request $request)
+    {
+        $validated = $request->validate([
+            'message' => 'present|nullable|string',
+            'conversation_id' => 'nullable|string|max:64',
+            'channel' => ['nullable', 'string', 'max:50', 'regex:/^[a-z0-9_-]+$/'],
+        ]);
+
+        $answer = app(ProgressStatusRequests::class)->reply(
+            (string) Auth::user()->id,
+            $validated['channel'] ?? 'web',
+            $validated['conversation_id'] ?? null,
+        );
+
+        return response()->json([
+            'status' => 'progress_status',
+            'content' => $answer['content'],
+            'conversation_id' => $answer['conversation_id'],
+            'message_id' => null,
+            'in_progress' => $answer['in_progress'],
+        ], 200);
+    }
+
+    private function callerHasGone(\Illuminate\Support\Carbon $startedAt, int $waitSeconds): bool
+    {
+        return $startedAt->diffInMilliseconds(now(), false) >= $waitSeconds * 1000;
+    }
+
+    /**
+     * The same rule a background continuation follows: a question, a
+     * provider-retry notice and a provider-unavailable report were delivered
+     * by their own paths, a superseded worker says nothing, and a blank reply
+     * has nothing to say.
+     *
+     * @param array<string, mixed> $result
+     */
+    private function replyNeedsPush(array $result): bool
+    {
+        return !in_array($result['status'] ?? null, ['awaiting_user', 'continuing', 'superseded'], true)
+            && ($result['code'] ?? null) !== 'provider_unavailable'
+            && trim((string) ($result['content'] ?? '')) !== '';
+    }
+
+    /**
+     * Put a reply the caller stopped waiting for in front of the user through
+     * the conversation's channel. False when it could not be attempted, so the
+     * response still carries the reply for a caller that is listening after all.
+     *
+     * @param array<string, mixed> $result
+     */
+    private function pushReply(Conversation $conversation, array $result): bool
+    {
+        try {
+            $content = (string) $result['content'];
+            $messageId = isset($result['message_id']) ? (string) $result['message_id'] : null;
+            $runId = $messageId === null ? null : Message::whereKey($messageId)->value('run_id');
+            $run = $runId === null
+                ? AgentRun::where('conversation_id', $conversation->id)->orderByDesc('started_at')->first()
+                : AgentRun::find($runId);
+
+            if ($run !== null) {
+                app(TaskNoticePoster::class)->deliver($conversation, $run, $content, $messageId);
+            } else {
+                app(TaskNoticePoster::class)->deliverText($conversation, $content, $messageId);
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('AgentController: a reply the caller stopped waiting for could not be pushed', [
+                'conversation_id' => $conversation->id,
+                'error' => get_class($e),
+            ]);
+
+            return false;
+        }
     }
 
     /**

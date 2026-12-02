@@ -555,6 +555,8 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
         $this->app->singleton(\ClarionApp\LlmClient\Services\ProgressEligibility::class);
         $this->app->singleton(\ClarionApp\LlmClient\Services\ProgressEmissionPolicy::class);
         $this->app->singleton(\ClarionApp\LlmClient\Services\TaskProgressText::class);
+        // On-demand status and the Refresh control: stateless, resolved on demand.
+        $this->app->bind(\ClarionApp\LlmClient\Contracts\ProgressStatusRequests::class, \ClarionApp\LlmClient\Services\ProgressStatusRequests::class);
 
         // The strict checkpoint writer (spec 134, checkpoint-ledger
         // contract §1): scoped, depends on the lease.

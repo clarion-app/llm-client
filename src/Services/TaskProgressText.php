@@ -86,6 +86,21 @@ class TaskProgressText
         return 'Nothing is running for this task any more.';
     }
 
+    /** The acknowledgement of a refresh when the task has ended: names how, and nothing is redrawn. */
+    public function refreshEnded(string $state): string
+    {
+        return match ($state) {
+            'failed' => 'This task stopped because of an error.',
+            'cancelled' => 'This task was stopped.',
+            default => 'This task has finished.',
+        };
+    }
+
+    public function refreshFailed(): string
+    {
+        return 'The status could not be refreshed just now.';
+    }
+
     /** @param array<string, mixed> $activity */
     public function activityPhrase(array $activity): string
     {
