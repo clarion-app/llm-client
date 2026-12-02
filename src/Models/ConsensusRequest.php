@@ -33,6 +33,9 @@ class ConsensusRequest extends Model
         'failure_reason',
         'started_at',
         'completed_at',
+        'finish_holder',
+        'finish_lease_expires_at',
+        'finish_attempts',
     ];
 
     protected $casts = [
@@ -44,6 +47,8 @@ class ConsensusRequest extends Model
         'disagreement_detail' => 'array',
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
+        'finish_lease_expires_at' => 'datetime:Y-m-d H:i:s.u',
+        'finish_attempts' => 'integer',
         // Not a native numeric cast, which would form a float -- these are
         // decimal(20,10) columns (the same scale as CostReservation's own
         // estimated_amount/actual_amount), and a native cast would risk a

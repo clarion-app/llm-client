@@ -17,6 +17,7 @@ class ResumeConfigDefaultsTest extends TestCase
         $this->assertSame([
             'enabled' => true,
             'detection_window_seconds' => 300,
+            'consensus_finish_lease_seconds' => 300,
             'helper_lease_seconds' => 30,
             'lease_grace_seconds' => 60,
             'max_consecutive_interruptions' => 3,

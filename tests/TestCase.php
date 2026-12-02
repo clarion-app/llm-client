@@ -1869,6 +1869,9 @@ abstract class TestCase extends BaseTestCase
                 $table->text('failure_reason')->nullable();
                 $table->timestamp('started_at', 6);
                 $table->timestamp('completed_at', 6)->nullable();
+                $table->uuid('finish_holder')->nullable();
+                $table->timestamp('finish_lease_expires_at', 6)->nullable();
+                $table->unsignedTinyInteger('finish_attempts')->default(0);
 
                 $table->index('conversation_id');
                 $table->index('owner_user_id');
@@ -1876,6 +1879,7 @@ abstract class TestCase extends BaseTestCase
                 $table->index('answer_message_id');
                 $table->index('batch_id');
                 $table->index('status');
+                $table->index(['status', 'finish_lease_expires_at'], 'consensus_requests_finish_lease_index');
             });
         }
     }

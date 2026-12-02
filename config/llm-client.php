@@ -1167,6 +1167,14 @@ return [
         'enabled' => env('LLM_CLIENT_RESUME_ENABLED', true),
         // FR-004 detection window, which is also the base lease.
         'detection_window_seconds' => (int) env('LLM_CLIENT_RESUME_DETECTION_WINDOW_SECONDS', 300),
+        // Consensus finish lease length (data model §1, resume design
+        // "Lease length"). The lease is renewed during the join wait and
+        // covers each bounded stretch, so it need not exceed the judge
+        // call or the join wait. Defaults to the detection window.
+        'consensus_finish_lease_seconds' => (int) env(
+            'LLM_CLIENT_RESUME_CONSENSUS_FINISH_LEASE_SECONDS',
+            (int) env('LLM_CLIENT_RESUME_DETECTION_WINDOW_SECONDS', 300)
+        ),
         // Base lease for helper runs (research D9).
         'helper_lease_seconds' => 30,
         // Added to an action's bound when extending the lease.
