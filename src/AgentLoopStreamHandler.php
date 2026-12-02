@@ -373,6 +373,14 @@ class AgentLoopStreamHandler extends HandleHttpStreamResponse
                 }
             }
 
+            // A conversation whose server is gone has no provider type; the
+            // usage is still recorded, and the reply still goes on.
+            try {
+                $providerType = $conversation->effectiveProviderType?->value;
+            } catch (\Throwable $e) {
+                $providerType = null;
+            }
+
             $this->metricsRecorder->recordUsage(
                 conversationId: $conversation->id,
                 userId: (string) $conversation->user_id,
@@ -381,7 +389,7 @@ class AgentLoopStreamHandler extends HandleHttpStreamResponse
                 inputText: $inputText,
                 outputText: $this->reply,
                 model: $conversation->model,
-                providerType: $conversation->effectiveProviderType?->value,
+                providerType: $providerType,
                 agentId: $conversation->character ?: null,
             );
         }

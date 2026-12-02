@@ -57,8 +57,9 @@ class ResumeInterruptedRunsCommand extends Command
         $eligible = $this->findEligibleRuns($now, $cutoff, $exemptRunIds);
         $legacy = $this->findLegacyRuns($cutoff, $exemptRunIds);
         $stalledRequests = $this->findStalledConsensusRequests($now);
+        $cancelledIdle = $this->findCancelledIdleRuns($now, $cutoff, $exemptRunIds);
 
-        if (empty($eligible) && empty($legacy) && empty($stalledRequests)) {
+        if (empty($eligible) && empty($legacy) && empty($stalledRequests) && empty($cancelledIdle)) {
             $this->info('No interrupted runs to resume');
             if ($dryRun) {
                 $this->comment('Dry-run complete — no changes were made');
@@ -112,6 +113,25 @@ class ResumeInterruptedRunsCommand extends Command
             $resumed += $this->assessLegacy((string) $legacyRun->id, $dryRun);
         }
 
+        // A task the user cancelled whose worker is gone is closed as
+        // cancelled, outside any transaction (the resumer takes it itself).
+        $cancelledClosed = 0;
+        foreach ($cancelledIdle as $cancelledRun) {
+            $runId = (string) $cancelledRun->id;
+            if ($dryRun) {
+                $this->line("  Would close cancelled run {$runId}");
+                $cancelledClosed++;
+                continue;
+            }
+            try {
+                if (app(RunResumer::class)->refuseIfCancelled($runId)) {
+                    $cancelledClosed++;
+                }
+            } catch (\Throwable $e) {
+                $this->warn("Cancelled run {$runId} could not be closed: ".get_class($e));
+            }
+        }
+
         $requestsResumed = 0;
         foreach ($stalledRequests as $stalled) {
             $requestsResumed += $this->resumeStalledConsensusRequest($stalled, $dryRun);
@@ -123,6 +143,9 @@ class ResumeInterruptedRunsCommand extends Command
             $this->info("Multi-opinion requests {$verb}: {$requestsResumed}");
         }
         $this->info("Runs skipped: {$skipped}");
+        if ($cancelledClosed > 0 || !empty($cancelledIdle)) {
+            $this->info('Cancelled runs ' . ($dryRun ? 'that would be closed' : 'closed') . ": {$cancelledClosed}");
+        }
 
         if ($dryRun) {
             $this->comment('Dry-run complete — no changes were made');
@@ -466,6 +489,35 @@ class ResumeInterruptedRunsCommand extends Command
             ->select('id', 'resume_state', 'dispatch_id', 'resume_driver', 'last_progress_at', 'lease_expires_at')
             ->get()
             ->all();
+    }
+
+    /**
+     * Cancelled runs whose worker is gone: in_progress, cancelled_at set,
+     * checkpointed, the lease expired (or released with the run idle for a
+     * whole detection window), and not exempt. A live lease is left to its
+     * worker, which stops at its next boundary.
+     *
+     * @return array<int, object>
+     */
+    private function findCancelledIdleRuns($now, $cutoff, array $exemptRunIds): array
+    {
+        $query = DB::table('agent_runs')
+            ->where('end_state', 'in_progress')
+            ->whereNotNull('cancelled_at')
+            ->where('checkpoint_version', 1)
+            ->where(function ($q) use ($now, $cutoff) {
+                $q->where('lease_expires_at', '<', $now->format('Y-m-d H:i:s.u'))
+                    ->orWhere(function ($q) use ($cutoff) {
+                        $q->whereNull('lease_holder')
+                            ->whereRaw('COALESCE(last_progress_at, started_at) < ?', [$cutoff->format('Y-m-d H:i:s.u')]);
+                    });
+            });
+
+        if (!empty($exemptRunIds)) {
+            $query->whereNotIn('id', $exemptRunIds);
+        }
+
+        return $query->select('id')->get()->all();
     }
 
     /**

@@ -1237,6 +1237,21 @@ class AgentLoopService
         }
 
         $formatted = $this->formatMessages($conversation, $trimmed);
+
+        // The continuation's model call is the stream job's, and the job's
+        // claim needs the lease the resumer took for this continuation (a
+        // process that waits for it in the queue is another process): hand
+        // it on now, as a stream iteration does, minting the dispatch id the
+        // job will carry. A continuation that took no lease has nothing to
+        // hand on.
+        if ($runId !== null && $this->checkpointNow()) {
+            try {
+                app(RunLease::class)->handOff($runId);
+            } catch (LeaseLost) {
+                // This process holds no lease for the run.
+            }
+        }
+
         $this->dispatchStreamRequest($conversation, $formatted['messages'], $formattedTools, $iteration, $formatted['system'], null, $runId, $reshapeTuple, $decision->effectiveModel, $decision->effectiveServerId);
     }
 
@@ -2609,7 +2624,7 @@ class AgentLoopService
                             $tuple = json_decode(app(CheckpointedToolExecutor::class)->execute(
                                 $checkpointStepRef,
                                 $toolCall,
-                                function () use (&$activeActionId, $arguments, $conversation, $runId, $currentStepId, $options) {
+                                function () use (&$activeActionId, $arguments, $conversation, $runId, $currentStepId, $options, $toolCallId) {
                                     return json_encode($this->dispatchExecuteOperationWithRetry(
                                         $arguments,
                                         $conversation,
@@ -2617,6 +2632,7 @@ class AgentLoopService
                                         $currentStepId,
                                         (int) ($options['retry_limit'] ?? 0),
                                         $activeActionId,
+                                        $toolCallId,
                                     ));
                                 },
                                 null,
@@ -2631,6 +2647,7 @@ class AgentLoopService
                                 $currentStepId,
                                 (int) ($options['retry_limit'] ?? 0),
                                 $activeActionId,
+                                $toolCallId,
                             );
                         }
 
@@ -6637,6 +6654,7 @@ class AgentLoopService
         ?string $currentStepId,
         int $retryLimit,
         ?string &$activeActionId,
+        ?string $toolCallId = null,
     ): array {
         $retryGroupId = (string) Str::uuid();
         $attempts = 0;
@@ -6651,6 +6669,8 @@ class AgentLoopService
                     ActionType::ToolInvocation,
                     'execute_operation',
                     $retryGroupId,
+                    null,
+                    $toolCallId,
                 );
             }
 

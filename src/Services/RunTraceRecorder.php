@@ -1279,6 +1279,82 @@ class RunTraceRecorder
     }
 
     /**
+     * Close an action that a process other than its opener found interrupted
+     * (a lost model call, an outcome-unknown tool, a reused helper result).
+     * The action ends at the moment its work last showed signs of life, not
+     * at the moment the interruption was noticed:
+     * ended_at = min(max($workEndedAt, started_at), now()), and duration_ms
+     * is ended_at minus started_at. Only an in_progress action is closed; a
+     * null id, disabled tracing, an action waiting on a person, or an
+     * already-terminal one writes nothing. Never throws.
+     */
+    public function closeInterruptedAction(
+        ?string $actionId,
+        ActionOutcome $outcome,
+        ?string $failureReason,
+        CarbonInterface $workEndedAt,
+    ): void {
+        if ($actionId === null || !$this->enabled()) {
+            return;
+        }
+
+        try {
+            $row = DB::table('agent_run_actions')
+                ->where('id', $actionId)
+                ->first(['outcome', 'started_at']);
+
+            if ($row === null) {
+                return;
+            }
+
+            if ($row->outcome !== ActionOutcome::InProgress->value) {
+                Log::warning('RunTraceRecorder: closeInterruptedAction on a non-in_progress action', [
+                    'action_id' => $actionId,
+                    'current_state' => $row->outcome,
+                    'requested_state' => $outcome->value,
+                ]);
+                return;
+            }
+
+            if ($outcome->requiresReason() && $failureReason === null) {
+                $failureReason = 'no reason provided';
+            }
+
+            $startedAt = \Carbon\Carbon::parse($row->started_at);
+            $endedAt = \Carbon\Carbon::instance($workEndedAt);
+            if ($endedAt->lessThan($startedAt)) {
+                $endedAt = $startedAt->copy();
+            }
+            $now = now();
+            if ($endedAt->greaterThan($now)) {
+                $endedAt = $now->copy();
+            }
+
+            $durationMs = max(0, (int) $startedAt->diffInMilliseconds($endedAt, false));
+
+            $updated = DB::table('agent_run_actions')
+                ->where('id', $actionId)
+                ->where('outcome', ActionOutcome::InProgress->value)
+                ->update([
+                    'outcome' => $outcome->value,
+                    'failure_reason' => $failureReason,
+                    'ended_at' => $endedAt->format(self::TIMESTAMP_FORMAT),
+                    'duration_ms' => $durationMs,
+                ]);
+
+            if ($updated > 0) {
+                $this->broadcast(fn () => event(new RunActionUpdated($actionId)));
+            }
+        } catch (\Throwable $e) {
+            Log::warning('RunTraceRecorder: failed to close interrupted action', [
+                'action_id' => $actionId,
+                'outcome' => $outcome->value,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
      * Replace the content of an action that is still waiting on a person
      * (outcome awaiting_confirmation), e.g. once a question has been
      * delivered and how it was presented is known. Only `content` changes;

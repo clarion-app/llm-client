@@ -83,6 +83,11 @@ class RunResumer
             return null;
         }
 
+        // The run's last sign of life, read before this resume writes
+        // anything of its own. It dates the end of the work an interruption
+        // cut short; it decides nothing about whether or how to resume.
+        $lastSign = $this->lastSign($run);
+
         $log = app(ResumeEventLog::class);
         if ($won->detectedHere) {
             // The claim's own UPDATE already counted this interruption.
@@ -169,7 +174,7 @@ class RunResumer
             // delegation, a capability agent's call, a question) are resolved
             // from that record rather than reported outcome-unknown: a
             // finished helper's result is reused, an interrupted one resumed.
-            $resolved = app(DurableCallResolver::class)->resolve($run, $conversation, $plan);
+            $resolved = app(DurableCallResolver::class)->resolve($run, $conversation, $plan, $lastSign);
             if ($resolved === null) {
                 return null;
             }
@@ -188,14 +193,14 @@ class RunResumer
             // and counts no resume. Its own events already tell the story.
             $providerRetry = !$won->takeover && (int) $run->provider_attempts > 0 && $run->next_attempt_at !== null;
             if (!$providerRetry) {
-                $this->applyOutcomeUnknown($run, $conversation, $plan);
+                $this->applyOutcomeUnknown($run, $conversation, $plan, $lastSign);
                 $this->recordResumeStarted($run, $plan);
                 $this->maybeResumedNotice($run, $conversation, $plan);
             }
 
             return $plan->mode === ResumeMode::Sync
-                ? $this->continueSync($run, $conversation, $plan, $caller)
-                : $this->continueStream($run, $conversation, $plan);
+                ? $this->continueSync($run, $conversation, $plan, $caller, $lastSign)
+                : $this->continueStream($run, $conversation, $plan, $lastSign);
         } finally {
             if ($previousRunId === null) {
                 Context::forget('run_id');
@@ -380,7 +385,7 @@ class RunResumer
      * the resumed step names every such action. The continuation writes the
      * outcome-unknown result entry the agent receives.
      */
-    private function applyOutcomeUnknown(AgentRun $run, Conversation $conversation, ResumePlan $plan): void
+    private function applyOutcomeUnknown(AgentRun $run, Conversation $conversation, ResumePlan $plan, Carbon $lastSign): void
     {
         if ($plan->openStepId === null || $plan->kind !== PlanKind::FinishToolBatch) {
             return;
@@ -408,7 +413,7 @@ class RunResumer
                 ->where('outcome', ActionOutcome::InProgress->value)
                 ->exists();
             if ($open) {
-                app(RunTraceRecorder::class)->closeAction($actionId, ActionOutcome::Failure, 'interrupted — outcome unknown');
+                app(RunTraceRecorder::class)->closeInterruptedAction($actionId, ActionOutcome::Failure, 'interrupted — outcome unknown', $lastSign);
             }
         }
 
@@ -474,7 +479,7 @@ class RunResumer
      *
      * @return array<string, mixed>|null
      */
-    private function continueSync(AgentRun $run, Conversation $conversation, ResumePlan $plan, ResumeCaller $caller): ?array
+    private function continueSync(AgentRun $run, Conversation $conversation, ResumePlan $plan, ResumeCaller $caller, Carbon $lastSign): ?array
     {
         $loop = app(AgentLoopService::class);
 
@@ -485,7 +490,7 @@ class RunResumer
             $state = $loop->buildResumeLoopState($plan, $conversation, $plan->iteration, null, false);
         } else {
             if ($plan->kind === PlanKind::RepeatModelCall) {
-                $this->closeLostModelCall($conversation, $run, (string) $plan->openStepId);
+                $this->closeLostModelCall($conversation, $run, (string) $plan->openStepId, $lastSign);
             }
             // A step paused at the ceiling never claimed its step (the gate
             // stopped it), so its model call claims one now.
@@ -590,7 +595,7 @@ class RunResumer
      * `AgentStreamStepJob` with a handed-off dispatch id, exactly as a
      * normal stream iteration is.
      */
-    private function continueStream(AgentRun $run, Conversation $conversation, ResumePlan $plan): ?array
+    private function continueStream(AgentRun $run, Conversation $conversation, ResumePlan $plan, Carbon $lastSign): ?array
     {
         $lease = app(RunLease::class);
         $loop = app(AgentLoopService::class);
@@ -611,7 +616,7 @@ class RunResumer
                     $loop->start($conversation, $plan->iteration, $plan->runId, resumed: true);
                     break;
                 }
-                $this->closeLostModelCall($conversation, $run, (string) $plan->openStepId);
+                $this->closeLostModelCall($conversation, $run, (string) $plan->openStepId, $lastSign);
                 $lease->handOff($plan->runId);
                 $loop->redispatchOpenStep($conversation, $plan->runId, (string) $plan->openStepId, $plan->iteration, $plan->partialMessageId);
                 break;
@@ -661,7 +666,7 @@ class RunResumer
      * A call the provider answered with a failure was closed already and
      * counts nothing here.
      */
-    private function closeLostModelCall(Conversation $conversation, AgentRun $run, string $stepId): void
+    private function closeLostModelCall(Conversation $conversation, AgentRun $run, string $stepId, Carbon $lastSign): void
     {
         $actionIds = DB::table('agent_run_actions')
             ->where('step_id', $stepId)
@@ -677,7 +682,7 @@ class RunResumer
         }
 
         foreach ($actionIds as $actionId) {
-            app(RunTraceRecorder::class)->closeAction((string) $actionId, ActionOutcome::Unfinished, 'interrupted');
+            app(RunTraceRecorder::class)->closeInterruptedAction((string) $actionId, ActionOutcome::Unfinished, 'interrupted', $lastSign);
         }
         app(RunTraceRecorder::class)->recordStepAttempt($stepId);
     }
@@ -747,6 +752,21 @@ class RunResumer
         }
 
         return [];
+    }
+
+    /**
+     * The later of the run's last heartbeat and last progress (NULLs
+     * ignored). With neither, the epoch: closeInterruptedAction() raises
+     * any moment before an action's start to that start.
+     */
+    private function lastSign(AgentRun $run): Carbon
+    {
+        $signs = array_filter([$run->last_alive_at, $run->last_progress_at], fn ($v) => $v !== null);
+        if (empty($signs)) {
+            return Carbon::createFromTimestamp(0);
+        }
+
+        return Carbon::parse(max(array_map(fn ($v) => Carbon::parse($v)->format('Y-m-d H:i:s.u'), $signs)));
     }
 
     private function stamp(mixed $value): ?string

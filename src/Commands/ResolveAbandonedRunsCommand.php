@@ -65,9 +65,24 @@ class ResolveAbandonedRunsCommand extends Command
 
         $resolvedRuns = 0;
         $resolvedSteps = 0;
+        $cancelledClosed = 0;
 
         foreach ($eligibleRuns as $run) {
             $runId = (string) $run->id;
+
+            // A cancelled run is closed as cancelled, never written
+            // abandoned: the resumer takes it (only while no live worker
+            // holds it) and does the whole close; closeRun() asks for the
+            // progress nudge and ends the task budget.
+            if ($run->cancelled_at !== null) {
+                if ($dryRun) {
+                    $this->line("  Would close cancelled run {$runId}");
+                    $cancelledClosed++;
+                } elseif (app(\ClarionApp\LlmClient\Services\RunResumer::class)->refuseIfCancelled($runId)) {
+                    $cancelledClosed++;
+                }
+                continue;
+            }
 
             // Resolve the run: set end_state, end_reason, ended_at, duration_ms, step_count.
             // ended_at is the sweep's own now(), so the duration covers the whole
@@ -191,6 +206,9 @@ class ResolveAbandonedRunsCommand extends Command
 
         $verb = $dryRun ? 'would be resolved' : 'resolved';
         $this->info("Runs {$verb}: {$resolvedRuns}");
+        if ($cancelledClosed > 0) {
+            $this->info(($dryRun ? 'Cancelled runs that would be closed as cancelled: ' : 'Cancelled runs closed as cancelled: ') . $cancelledClosed);
+        }
         $this->info(($dryRun ? 'Open steps that would be closed: ' : 'Open steps closed: ') . $resolvedSteps);
 
         if ($dryRun) {
@@ -250,7 +268,7 @@ class ResolveAbandonedRunsCommand extends Command
         }
 
         return $query
-            ->select('agent_runs.id', 'agent_runs.started_at', 'agent_runs.end_state')
+            ->select('agent_runs.id', 'agent_runs.started_at', 'agent_runs.end_state', 'agent_runs.cancelled_at')
             ->get();
     }
 }

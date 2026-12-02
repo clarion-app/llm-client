@@ -146,7 +146,11 @@ class ResumeInterruptedRunsCommandTest extends TestCase
         $exitCode = Artisan::call('llm-client:resume-interrupted-runs');
         $this->assertSame(0, $exitCode);
 
-        $this->assertSame('working', $this->runRow('run-1')->resume_state, 'a cancelled run is untouched');
+        // A cancelled run is never resumed or counted as interrupted. Its worker is gone (the
+        // lease expired), so the sweep now closes it as cancelled instead of leaving it open.
+        $this->assertSame(0, $this->eventCount('run-1', 'interruption_detected'), 'a cancelled run is not detected as interrupted');
+        $this->assertSame(0, $this->eventCount('run-1', 'resume_started'), 'and is not resumed');
+        $this->assertSame('stopped_early', $this->runRow('run-1')->end_state, 'it is closed as cancelled');
         Queue::assertNotPushed(ResumeInterruptedRunJob::class);
     }
 

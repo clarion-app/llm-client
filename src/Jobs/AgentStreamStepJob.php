@@ -4,6 +4,7 @@ namespace ClarionApp\LlmClient\Jobs;
 
 use ClarionApp\HttpQueue\HttpRequest;
 use ClarionApp\LlmClient\AgentLoopStreamHandler;
+use ClarionApp\LlmClient\Services\MetricsRecorder;
 use ClarionApp\LlmClient\Contracts\FaultInjector;
 use ClarionApp\LlmClient\Exceptions\IncompleteStream;
 use ClarionApp\LlmClient\Exceptions\LeaseLost;
@@ -120,7 +121,9 @@ class AgentStreamStepJob implements ShouldQueue
 
         // 3. Stream with Guzzle (512-byte reads → handler->handle()),
         // renewing the lease at most every 30 s.
-        $handler = new AgentLoopStreamHandler();
+        // The recorder is passed in: a handler built bare records no usage,
+        // and every streamed step's spend must reach its run and its task.
+        $handler = new AgentLoopStreamHandler(null, app(MetricsRecorder::class));
         $start = time();
         $lastRenewalAt = Carbon::now();
 

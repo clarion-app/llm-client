@@ -11,6 +11,8 @@ use ClarionApp\LlmClient\ValueObjects\ActionOutcome;
 use ClarionApp\LlmClient\ValueObjects\CallDisposition;
 use ClarionApp\LlmClient\ValueObjects\CallDispositionKind;
 use ClarionApp\LlmClient\ValueObjects\ResumePlan;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -40,7 +42,7 @@ class DurableCallResolver
      * waiting on a question that is still open: the question's own machinery
      * continues it, and this resume ends without doing anything more.
      */
-    public function resolve(AgentRun $run, Conversation $conversation, ResumePlan $plan): ?ResumePlan
+    public function resolve(AgentRun $run, Conversation $conversation, ResumePlan $plan, ?CarbonInterface $lastSign = null): ?ResumePlan
     {
         $durable = [];
         foreach ($plan->dispositions as $callId => $disposition) {
@@ -113,7 +115,7 @@ class DurableCallResolver
                 ManagedTaskPart::where('id', $delegation->part_id)->update(['current_delegation_id' => $six['delegation_id']]);
             }
 
-            $this->recordResolved($plan, (string) $callId, $entry);
+            $this->recordResolved($plan, (string) $callId, $entry, $delegation, $lastSign);
             $dispositions[$callId] = new CallDisposition(CallDispositionKind::Reuse, $entry);
         }
 
@@ -142,7 +144,7 @@ class DurableCallResolver
     }
 
     /** The result is recorded in the call's checkpoint and its interrupted action closed. */
-    private function recordResolved(ResumePlan $plan, string $callId, array $entry): void
+    private function recordResolved(ResumePlan $plan, string $callId, array $entry, Delegation $delegation, ?CarbonInterface $lastSign): void
     {
         if ($plan->openStepId === null) {
             return;
@@ -153,7 +155,7 @@ class DurableCallResolver
             $actionId = is_array($checkpoint) ? ($checkpoint['calls'][$callId]['action_id'] ?? null) : null;
             if (is_string($actionId) && $actionId !== ''
                 && DB::table('agent_run_actions')->where('id', $actionId)->where('outcome', ActionOutcome::InProgress->value)->exists()) {
-                $this->recorder->closeAction($actionId, ActionOutcome::Success);
+                $this->recorder->closeInterruptedAction($actionId, ActionOutcome::Success, null, $this->workEnd($delegation, $lastSign));
             }
 
             $this->checkpoint->markCompleted($plan->openStepId, $callId, $entry);
@@ -163,6 +165,27 @@ class DurableCallResolver
                 'error' => get_class($e),
             ]);
         }
+    }
+
+    /**
+     * When the reused result's work ended: the delegation's completion, else
+     * the helper run's end, else the parent run's last sign of life.
+     */
+    private function workEnd(Delegation $delegation, ?CarbonInterface $lastSign): CarbonInterface
+    {
+        $fresh = Delegation::find($delegation->id) ?? $delegation;
+        if ($fresh->completed_at !== null) {
+            return $fresh->completed_at;
+        }
+
+        if ($fresh->helper_run_id !== null) {
+            $ended = AgentRun::where('id', $fresh->helper_run_id)->value('ended_at');
+            if ($ended !== null) {
+                return Carbon::parse($ended);
+            }
+        }
+
+        return $lastSign ?? Carbon::createFromTimestamp(0);
     }
 
     /**
