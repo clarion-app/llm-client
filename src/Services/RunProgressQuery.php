@@ -6,6 +6,7 @@ use ClarionApp\LlmClient\Models\AgentRun;
 use ClarionApp\LlmClient\Models\TaskBudget;
 use ClarionApp\LlmClient\ValueObjects\QuestionState;
 use ClarionApp\LlmClient\ValueObjects\RunEndState;
+use ClarionApp\LlmClient\ValueObjects\RunKind;
 use ClarionApp\LlmClient\ValueObjects\TaskBudgetState;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -170,7 +171,7 @@ class RunProgressQuery
             $members = DB::table('agent_delegations')
                 ->where('batch_id', $batch['batch_id'])
                 ->where('parent_run_id', $run->id)
-                ->select('status', 'started_at', 'helper_run_id')
+                ->select('status', 'started_at', 'helper_run_id', 'helper_conversation_id')
                 ->get();
             $started = $this->earliest($members->pluck('started_at')->all());
             $open = $members->reject(fn ($m) => in_array($m->status, self::HELPER_FINISHED, true));
@@ -178,7 +179,10 @@ class RunProgressQuery
             return $this->withLiveness($run, $state, [
                 'kind' => 'waiting_on_helpers',
                 'label' => "{$batch['finished']} of {$batch['total']} helpers finished",
-            ], $started, $this->helperEvidence($open->pluck('helper_run_id')->filter()->values()->all()));
+            ], $started, $this->helperEvidence(
+                $open->pluck('helper_run_id')->filter()->values()->all(),
+                $open->pluck('helper_conversation_id')->filter()->values()->all(),
+            ));
         }
         if ($newest !== null && $newest->end_state === RunEndState::InProgress->value) {
             $call = $this->startedCall($newest->checkpoint);
@@ -241,17 +245,32 @@ class RunProgressQuery
     }
 
     /**
-     * The newest sign of life among the given helper runs, one query.
+     * The newest sign of life among the given helper runs, one query. A
+     * helper that is still working has no helper_run_id on its delegation
+     * (it is written when the helper finishes), so its run is found through
+     * its conversation, as DelegationService does: the interactive runs of
+     * that conversation, never the title run.
      *
      * @param  list<string>  $helperRunIds
+     * @param  list<string>  $helperConversationIds
      */
-    private function helperEvidence(array $helperRunIds): ?Carbon
+    private function helperEvidence(array $helperRunIds, array $helperConversationIds = []): ?Carbon
     {
-        if ($helperRunIds === []) {
+        if ($helperRunIds === [] && $helperConversationIds === []) {
             return null;
         }
         $row = DB::table('agent_runs')
-            ->whereIn('id', $helperRunIds)
+            ->where(function ($query) use ($helperRunIds, $helperConversationIds) {
+                if ($helperRunIds !== []) {
+                    $query->whereIn('id', $helperRunIds);
+                }
+                if ($helperConversationIds !== []) {
+                    $query->orWhere(function ($byConversation) use ($helperConversationIds) {
+                        $byConversation->whereIn('conversation_id', $helperConversationIds)
+                            ->where('kind', RunKind::Interactive->value);
+                    });
+                }
+            })
             ->selectRaw('MAX(last_alive_at) AS alive, MAX(last_progress_at) AS progress')
             ->first();
         $times = array_filter([$row->alive ?? null, $row->progress ?? null]);
@@ -262,13 +281,21 @@ class RunProgressQuery
     /** The helper behind a started call (a delegation), and that helper's newest sign of life: two queries. */
     private function delegationEvidence(string $runId, string $callId): ?Carbon
     {
-        $helperRunId = DB::table('agent_delegations')
+        $delegation = DB::table('agent_delegations')
             ->where('parent_run_id', $runId)
             ->where('parent_tool_call_id', $callId)
             ->orderByDesc('started_at')
-            ->value('helper_run_id');
+            ->select('helper_run_id', 'helper_conversation_id')
+            ->first();
 
-        return $helperRunId === null ? null : $this->helperEvidence([(string) $helperRunId]);
+        if ($delegation === null) {
+            return null;
+        }
+
+        return $this->helperEvidence(
+            $delegation->helper_run_id === null ? [] : [(string) $delegation->helper_run_id],
+            $delegation->helper_conversation_id === null ? [] : [(string) $delegation->helper_conversation_id],
+        );
     }
 
     /**

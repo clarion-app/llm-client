@@ -114,7 +114,7 @@ class LlamaCppProvider implements LlmProvider
             $response = $this->client->post($url, [
                 'headers' => $headers,
                 'json' => $body,
-            ]);
+            ] + app(\ClarionApp\LlmClient\Services\ActionLiveness::class)->httpOptions());
 
             return json_decode($response->getBody()->getContents(), true);
         } catch (RequestException $e) {

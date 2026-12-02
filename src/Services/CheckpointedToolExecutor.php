@@ -43,9 +43,9 @@ class CheckpointedToolExecutor
         $effect = $this->classifier->classify($tool, $arguments, $conversation);
         $this->write(fn () => $this->checkpoint->markStarted($step->stepId, $callId, $effect, (string) $actionId, $this->leaseFor($step->runId, $tool, $arguments)));
 
-        return $this->withToolCallId($callId, function () use ($execute) {
+        return $this->withToolCallId($callId, function () use ($execute, $step) {
             $this->fault->reach('after_tool_started');
-            $raw = $execute();
+            $raw = app(ActionLiveness::class)->during($step->runId, $execute);
             $this->fault->reach('after_tool_effect');
 
             return $raw;

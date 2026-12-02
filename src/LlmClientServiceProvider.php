@@ -539,6 +539,7 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
         // process — the nonce is per process, shared by every instance, so
         // a singleton keeps every write in this process under one nonce.
         $this->app->singleton(\ClarionApp\LlmClient\Services\RunLease::class);
+        $this->app->singleton(\ClarionApp\LlmClient\Services\ActionLiveness::class);
 
         // The strict checkpoint writer (spec 134, checkpoint-ledger
         // contract §1): scoped, depends on the lease.

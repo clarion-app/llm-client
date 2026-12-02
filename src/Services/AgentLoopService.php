@@ -4485,7 +4485,14 @@ class AgentLoopService
             $options['response_format'] = $responseFormat;
         }
 
-        return $provider->chat($messages, $tools, $options);
+        // The run being driven (restored around an in-process helper) shows a
+        // sign of life while the model call is in flight; no run, no beat.
+        $runId = \Illuminate\Support\Facades\Context::get('run_id');
+        if (!is_string($runId) || $runId === '') {
+            return $provider->chat($messages, $tools, $options);
+        }
+
+        return app(ActionLiveness::class)->during($runId, fn () => $provider->chat($messages, $tools, $options));
     }
 
     /**

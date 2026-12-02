@@ -185,6 +185,9 @@ class AgentStreamStepJob implements ShouldQueue
             $handler->handle($content, $this->data, time() - $start);
         }
         $this->renewEvery30s($runId, $lastRenewalAt);
+        if ($runId !== '') {
+            app(\ClarionApp\LlmClient\Services\ActionLiveness::class)->beat($runId);
+        }
     }
 
     /** Renew the lease at most every 30 s while chunks arrive. */

@@ -90,7 +90,7 @@ class AnthropicProvider implements LlmProvider
             $response = $this->client->post($url, [
                 'headers' => $headers,
                 'json' => $body,
-            ]);
+            ] + app(\ClarionApp\LlmClient\Services\ActionLiveness::class)->httpOptions());
 
             return $this->mapResponse(json_decode($response->getBody()->getContents(), true));
         } catch (RequestException $e) {

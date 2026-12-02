@@ -212,6 +212,13 @@ class McpToolExecutor
             'Accept' => 'application/json',
         ]))->withoutVerifying();
 
+        // A call made inside a running action reports transfer progress as a
+        // sign of life; outside one there is nothing to add.
+        $livenessOptions = app(ActionLiveness::class)->httpOptions();
+        if ($livenessOptions !== []) {
+            $httpClient = $httpClient->withOptions($livenessOptions);
+        }
+
         if ($timeoutSeconds !== null) {
             $httpClient = $httpClient->timeout($timeoutSeconds);
         }

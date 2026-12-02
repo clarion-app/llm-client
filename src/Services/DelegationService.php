@@ -2022,6 +2022,12 @@ class DelegationService
         while (true) {
             app(\ClarionApp\LlmClient\Contracts\FaultInjector::class)->reach('during_join_wait');
 
+            // The parent waiting on its helpers is alive; the beat is throttled.
+            $waitingRunId = Context::get('run_id');
+            if (is_string($waitingRunId) && $waitingRunId !== '') {
+                app(ActionLiveness::class)->beat($waitingRunId);
+            }
+
             $rows = Delegation::whereIn('id', $ids)->get(['id', 'status']);
             $now = now();
             $anyStillWaiting = false;

@@ -56,7 +56,8 @@ class StreamableHttpMcpTransport implements McpTransport
     {
         $id = $this->nextRequestId++;
 
-        $request = Http::timeout($timeoutSeconds)->connectTimeout($timeoutSeconds);
+        $request = Http::timeout($timeoutSeconds)->connectTimeout($timeoutSeconds)
+            ->withOptions(app(ActionLiveness::class)->httpOptions());
         if ($this->credential !== null && $this->credential !== '') {
             $request = $request->withHeaders(['Authorization' => "Bearer {$this->credential}"]);
         }
