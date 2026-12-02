@@ -258,6 +258,22 @@ class AgentControllerReplyHandoffTest extends AssembledSystemTestCase
     }
 
     #[Test]
+    public function a_retry_notice_is_not_pushed_even_when_the_caller_has_stopped_waiting(): void
+    {
+        $this->expectInterruptedRun = true;
+        $conversation = $this->conversationFor('sync');
+        $this->scriptToolStepOnly(61);
+        $this->failModelCallsAfterTheTool = 2;
+
+        $response = $this->postAgent($conversation, 'Store a note, then tell me when done.', self::WAIT);
+
+        $this->assertNotEmpty($this->noteWrites, 'precondition: the tool call ran, so the clock moved past the wait');
+        $response->assertStatus(202);
+        $this->assertSame('continuing', $response->json('status'), 'the notice stays what it was; it is not claimed as a pushed reply');
+        $this->assertNotSame('', trim((string) $response->json('content')), 'precondition: the notice has words, so only its status keeps it from being pushed');
+    }
+
+    #[Test]
     public function a_provider_unavailable_report_is_not_pushed_again(): void
     {
         $this->expectInterruptedRun = true;
