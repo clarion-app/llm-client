@@ -323,7 +323,7 @@ class DelegationService
      *   original $calls order (contracts §1's ordering guarantee) --
      *   regardless of which member actually finished first.
      */
-    public function delegateBatch(Conversation $parentConversation, array $calls, ?string $taskBudgetId = null): array
+    public function delegateBatch(Conversation $parentConversation, array $calls, ?string $taskBudgetId = null, ?\Closure $whileWaiting = null): array
     {
         $results = [];
         $validRows = [];
@@ -375,7 +375,7 @@ class DelegationService
                 RunDelegationBatchMemberJob::dispatch($delegation->id)->onQueue($queue);
             }
 
-            $this->joinWait($validRows);
+            $this->joinWait($validRows, $whileWaiting);
 
             foreach ($validRows as $toolCallId => $delegation) {
                 $results[$toolCallId] = $this->sixFieldResultFromRow(Delegation::find($delegation->id));
@@ -645,7 +645,7 @@ class DelegationService
      * @param  iterable<Delegation>  $delegations
      * @return array<string, array<string, mixed>> keyed by `parent_tool_call_id`
      */
-    public function rejoin(iterable $delegations): array
+    public function rejoin(iterable $delegations, ?\Closure $whileWaiting = null): array
     {
         $pending = [];
         $all = [];
@@ -666,7 +666,7 @@ class DelegationService
         }
 
         if (!empty($pending)) {
-            $this->joinWait($pending);
+            $this->joinWait($pending, $whileWaiting);
         }
 
         $results = [];
@@ -2002,7 +2002,7 @@ class DelegationService
      *
      * @param array<string, Delegation> $validRows
      */
-    private function joinWait(array $validRows): void
+    private function joinWait(array $validRows, ?\Closure $whileWaiting = null): void
     {
         $ids = array_values(array_map(fn (Delegation $d) => $d->id, $validRows));
         if (empty($ids)) {
@@ -2026,6 +2026,12 @@ class DelegationService
             $waitingRunId = Context::get('run_id');
             if (is_string($waitingRunId) && $waitingRunId !== '') {
                 app(ActionLiveness::class)->beat($waitingRunId);
+            }
+
+            // A caller that owns something other than a run (a multi-opinion
+            // request's finisher) keeps its own lease alive here.
+            if ($whileWaiting !== null) {
+                $whileWaiting();
             }
 
             $rows = Delegation::whereIn('id', $ids)->get(['id', 'status']);

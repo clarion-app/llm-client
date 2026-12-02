@@ -16,6 +16,7 @@ use ClarionApp\LlmClient\Support\Decimal;
 use ClarionApp\LlmClient\ValueObjects\ModelRole;
 use ClarionApp\LlmClient\ValueObjects\ResumeDriver;
 use ClarionApp\LlmClient\ValueObjects\RoleResolution;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The single write path for a multi-opinion request (104-multi-agent-
@@ -46,6 +47,11 @@ class ConsensusService
     private const NO_CONSENSUS_STATEMENT = 'No consensus was reached — the contributors\' answers could not be '
         .'reconciled into a shared, defensible position. See each contributor\'s individual answer.';
 
+    /** The column `failure_reason` is cut to. */
+    private const FAILURE_REASON_LENGTH = 255;
+
+    private ?ConsensusFinishLease $lease = null;
+
     public function __construct(
         private readonly DelegationService $delegationService,
         private readonly ConsensusReconciliationJudge $judge,
@@ -53,6 +59,16 @@ class ConsensusService
         private readonly CostEstimator $costEstimator,
         private readonly UsageEstimator $usageEstimator,
     ) {}
+
+    /**
+     * This finisher's lease. Resolved once and kept: the holder name must not
+     * change while one finisher is at work, even if the container is reset
+     * around it (a worker handling another job meanwhile).
+     */
+    public function finishLease(): ConsensusFinishLease
+    {
+        return $this->lease ??= app(ConsensusFinishLease::class);
+    }
 
     /**
      * @throws ConsensusNoEligibleContributorsException when zero contributors
@@ -83,14 +99,14 @@ class ConsensusService
         }
 
         if ($eligibleCount === 1) {
-            return $this->onOwnTaskBudget($conversation, fn (string $taskBudgetId) => $this->dispatchSingleContributorFallback($conversation, $question, $eligible->first(), $taskBudgetId));
+            return $this->onOwnTaskBudget($conversation, fn (string $taskBudgetId, \stdClass $slot) => $this->dispatchSingleContributorFallback($conversation, $question, $eligible->first(), $taskBudgetId, $slot));
         }
 
         if ($eligibleCount < $minRequired) {
             throw new ConsensusNoEligibleContributorsException($eligibleCount, $minRequired);
         }
 
-        return $this->onOwnTaskBudget($conversation, fn (string $taskBudgetId) => $this->dispatchBatch($conversation, $question, $eligible, $ownerUserId, $taskBudgetId));
+        return $this->onOwnTaskBudget($conversation, fn (string $taskBudgetId, \stdClass $slot) => $this->dispatchBatch($conversation, $question, $eligible, $ownerUserId, $taskBudgetId, $slot));
     }
 
     /**
@@ -99,9 +115,11 @@ class ConsensusService
      * closed: a request whose task cannot be opened is refused rather than
      * letting its contributors fall back to the conversation's task. A
      * request that ends with an error ends its task too (a no-op when
-     * finalize() already ended it).
+     * finalize() already ended it), unless another finisher holds the request
+     * by then: that one ends it.
      *
-     * @param  \Closure(string): ConsensusRequest  $dispatch
+     * @param  \Closure(string, \stdClass): ConsensusRequest  $dispatch  the stdClass
+     *   receives `requestId` once the request row exists
      * @throws ConsensusTaskBudgetUnavailableException
      */
     private function onOwnTaskBudget(Conversation $conversation, \Closure $dispatch): ConsensusRequest
@@ -112,10 +130,23 @@ class ConsensusService
             throw new ConsensusTaskBudgetUnavailableException();
         }
 
+        $slot = new \stdClass();
+        $slot->requestId = null;
+
         try {
-            return $dispatch($task->id);
+            return $dispatch($task->id, $slot);
         } catch (\Throwable $e) {
-            $tasks->endRequestTask($task->id, false, 'failed');
+            $holds = $slot->requestId === null;
+            if (!$holds) {
+                try {
+                    $holds = $this->finishLease()->renew((string) $slot->requestId);
+                } catch (\Throwable) {
+                    $holds = false;
+                }
+            }
+            if ($holds) {
+                $tasks->endRequestTask($task->id, false, 'failed');
+            }
 
             throw $e;
         }
@@ -185,18 +216,25 @@ class ConsensusService
      * @param  ?string  $taskBudgetId  the request's task budget, ended here
      *   (completed when the request completed, else ended with its status).
      */
-    public function finalize(ConsensusRequest $request, array $batchResults, ?string $taskBudgetId = null): void
+    public function finalize(ConsensusRequest $request, array $batchResults, ?string $taskBudgetId = null): bool
     {
+        $won = false;
+
         try {
-            $this->finalizeRequest($request, $batchResults);
+            $won = $this->finalizeRequest($request, $batchResults);
+
+            return $won;
         } finally {
-            if ($taskBudgetId !== null) {
+            // Only the finisher whose terminal write won ends the task; a
+            // superseded one leaves that to the winner.
+            if ($won && $taskBudgetId !== null) {
                 app(TaskBudgetService::class)->endRequestTask($taskBudgetId, $request->status === 'completed', $request->status);
             }
         }
     }
 
-    private function finalizeRequest(ConsensusRequest $request, array $batchResults): void
+    /** @return bool whether this finisher's terminal write won */
+    private function finalizeRequest(ConsensusRequest $request, array $batchResults): bool
     {
         try {
             $successful = array_values(array_filter(
@@ -205,17 +243,16 @@ class ConsensusService
             ));
             $successfulCount = count($successful);
 
-            $request->successful_count = $successfulCount;
-
             $quorumRequired = (int) $request->quorum_required;
 
             if ($successfulCount < $quorumRequired) {
-                $request->status = 'insufficient_quorum';
-                $request->actual_additional_cost = $this->computeActualAdditionalCost($request, $successfulCount);
-                $request->completed_at = now();
-                $request->save();
+                $cost = $this->computeActualAdditionalCost($request, $successfulCount);
 
-                return;
+                return $this->endUnderLease($request, function () use ($request, $successfulCount, $cost) {
+                    $request->successful_count = $successfulCount;
+                    $request->status = 'insufficient_quorum';
+                    $request->actual_additional_cost = $cost;
+                });
             }
 
             $delegationIds = array_map(fn (array $result) => $result['delegation_id'], $successful);
@@ -234,6 +271,16 @@ class ConsensusService
 
             $judgeConversation = $this->createJudgeConversation($request);
 
+            // The judge call is one provider call with its own bound; the
+            // lease is set to cover it before it starts. A finisher that no
+            // longer holds the request makes no call and writes nothing.
+            $judgeBound = (int) ceil(((int) config('llm-client.eval_judging.timeout_ms', 20000)) / 1000);
+            if (!$this->finishLease()->renew((string) $request->id, $judgeBound)) {
+                $this->logSuperseded($request, 'before the judge call');
+
+                return false;
+            }
+
             $judgeResult = $this->judge->reconcile($request->question, $contributorAnswers, $judgeConversation);
 
             if ($judgeResult->isReconciled()) {
@@ -241,42 +288,86 @@ class ConsensusService
                     ? self::NO_CONSENSUS_STATEMENT
                     : $judgeResult->reconciledAnswer;
 
-                $request->agreement_classification = $judgeResult->classification;
-                $request->reconciled_answer = $reconciledAnswer;
-                $request->disagreement_detail = $judgeResult->classification === 'agreed'
-                    ? null
-                    : array_map(fn (array $position) => [
-                        'position_summary' => $position['summary'],
-                        'supporting_contributor_delegation_ids' => $position['supportingDelegationIds'],
-                    ], $judgeResult->positions);
+                $cost = $this->computeActualAdditionalCost($request, $successfulCount);
 
-                $message = Message::create([
-                    'conversation_id' => $request->conversation_id,
-                    'content' => $reconciledAnswer,
-                    'role' => 'assistant',
-                    'user' => 'Clarion',
-                    'responseTime' => 0,
-                ]);
+                return $this->endUnderLease($request, function () use ($request, $judgeResult, $reconciledAnswer, $successfulCount, $cost) {
+                    $request->successful_count = $successfulCount;
+                    $request->agreement_classification = $judgeResult->classification;
+                    $request->reconciled_answer = $reconciledAnswer;
+                    $request->disagreement_detail = $judgeResult->classification === 'agreed'
+                        ? null
+                        : array_map(fn (array $position) => [
+                            'position_summary' => $position['summary'],
+                            'supporting_contributor_delegation_ids' => $position['supportingDelegationIds'],
+                        ], $judgeResult->positions);
 
-                $request->answer_message_id = $message->id;
-                $request->status = 'completed';
-            } else {
-                $request->status = 'failed';
-                $request->failure_reason = $judgeResult->reason;
+                    // Posted only now: after the holder check, inside the write.
+                    $message = Message::create([
+                        'conversation_id' => $request->conversation_id,
+                        'content' => $reconciledAnswer,
+                        'role' => 'assistant',
+                        'user' => 'Clarion',
+                        'responseTime' => 0,
+                    ]);
+
+                    $request->answer_message_id = $message->id;
+                    $request->status = 'completed';
+                    $request->actual_additional_cost = $cost;
+                });
             }
 
-            $request->actual_additional_cost = $this->computeActualAdditionalCost($request, $successfulCount);
-            $request->completed_at = now();
-            $request->save();
+            $cost = $this->computeActualAdditionalCost($request, $successfulCount);
+
+            return $this->endUnderLease($request, function () use ($request, $judgeResult, $successfulCount, $cost) {
+                $request->successful_count = $successfulCount;
+                $request->status = 'failed';
+                $request->failure_reason = $this->cutReason((string) $judgeResult->reason);
+                $request->actual_additional_cost = $cost;
+            });
         } catch (\Throwable $e) {
             // Crash-exposure discipline (research.md D5): an unexpected
             // exception anywhere above must still leave a terminal, honestly
-            // labeled row -- never an unset one.
-            $request->status = 'failed';
-            $request->failure_reason = 'unexpected error: '.$e->getMessage();
+            // labeled row -- never an unset one -- unless another finisher
+            // already ended it.
+            return $this->endUnderLease($request, function () use ($request, $e) {
+                $request->status = 'failed';
+                $request->failure_reason = $this->cutReason('unexpected error: '.$e->getMessage());
+            });
+        }
+    }
+
+    /**
+     * The one terminal write of a request: it happens only while this
+     * process still holds the request, and completes it.
+     *
+     * @param \Closure(): void $fill sets the terminal fields (and posts the answer)
+     */
+    private function endUnderLease(ConsensusRequest $request, \Closure $fill): bool
+    {
+        $won = $this->finishLease()->finishUnderLease((string) $request->id, function () use ($request, $fill) {
+            $fill();
             $request->completed_at = now();
             $request->save();
+        });
+
+        if (!$won) {
+            $this->logSuperseded($request, 'at its terminal write');
         }
+
+        return $won;
+    }
+
+    private function logSuperseded(ConsensusRequest $request, string $where): void
+    {
+        Log::info('ConsensusService: the request was finished by another finisher; this one wrote nothing', [
+            'request_id' => $request->id,
+            'where' => $where,
+        ]);
+    }
+
+    private function cutReason(string $reason): string
+    {
+        return mb_substr($reason, 0, self::FAILURE_REASON_LENGTH);
     }
 
     // -----------------------------------------------------------------
@@ -288,7 +379,9 @@ class ConsensusService
         string $question,
         AgentHelperAssignment $assignment,
         string $taskBudgetId,
+        \stdClass $slot,
     ): ConsensusRequest {
+        $lease = $this->finishLease();
         $request = ConsensusRequest::create([
             'conversation_id' => $conversation->id,
             'owner_user_id' => (string) $conversation->user_id,
@@ -299,14 +392,26 @@ class ConsensusService
             'status' => 'single_contributor_fallback',
             'estimated_additional_cost' => null,
             'started_at' => now(),
-        ]);
+        ] + $lease->bornHeld());
+        $lease->created((string) $request->id);
+        $slot->requestId = (string) $request->id;
+
+        // The helper call is bounded by the join's own limit; the lease
+        // covers it.
+        if (!$lease->renew((string) $request->id, $lease->joinBound())) {
+            $this->logSuperseded($request, 'before the helper call');
+
+            return $request->fresh();
+        }
 
         // 098's solo path -- deliberately NOT delegateBatch() (FR-016).
         // 134-resumable-long-tasks: a single consensus contributor is
         // resumed by the consensus mechanism, not a plain parent hop.
         $result = $this->delegationService->delegate($conversation, $assignment->helper_agent_id, $question, null, null, null, $taskBudgetId, ResumeDriver::Consensus->value);
 
-        $this->completeSingleContributor($conversation, $request, $result, $taskBudgetId);
+        if (!$this->completeSingleContributor($conversation, $request, $result, $taskBudgetId)) {
+            return $request->fresh();
+        }
 
         return $request;
     }
@@ -318,7 +423,7 @@ class ConsensusService
      *
      * @param array<string, mixed> $result
      */
-    private function completeSingleContributor(Conversation $conversation, ConsensusRequest $request, array $result, string $taskBudgetId): void
+    private function completeSingleContributor(Conversation $conversation, ConsensusRequest $request, array $result, string $taskBudgetId): bool
     {
         // A contributor stopped by the request's task budget is reported as
         // such, as finalize() reports one of a batch: its partial answer is
@@ -330,21 +435,28 @@ class ConsensusService
         }
         $successfulCount = in_array($result['status'] ?? null, ['success', 'partial'], true) ? 1 : 0;
         $completed = !$stoppedByTaskBudget && $successfulCount === 1;
-        app(TaskBudgetService::class)->endRequestTask($taskBudgetId, $completed, $completed ? null : $request->status);
 
-        $message = Message::create([
-            'conversation_id' => $conversation->id,
-            'content' => $answer,
-            'role' => 'assistant',
-            'user' => 'Clarion',
-            'responseTime' => 0,
-        ]);
+        $won = $this->endUnderLease($request, function () use ($conversation, $request, $answer, $successfulCount) {
+            $message = Message::create([
+                'conversation_id' => $conversation->id,
+                'content' => $answer,
+                'role' => 'assistant',
+                'user' => 'Clarion',
+                'responseTime' => 0,
+            ]);
 
-        $request->reconciled_answer = $answer;
-        $request->answer_message_id = $message->id;
-        $request->successful_count = $successfulCount;
-        $request->completed_at = now();
-        $request->save();
+            $request->reconciled_answer = $answer;
+            $request->answer_message_id = $message->id;
+            $request->successful_count = $successfulCount;
+        });
+
+        // The task ends only with a won write; a superseded finisher leaves
+        // that to the winner.
+        if ($won) {
+            app(TaskBudgetService::class)->endRequestTask($taskBudgetId, $completed, $completed ? null : $request->status);
+        }
+
+        return $won;
     }
 
     private function dispatchBatch(
@@ -353,7 +465,9 @@ class ConsensusService
         \Illuminate\Support\Collection $eligible,
         string $ownerUserId,
         string $taskBudgetId,
+        \stdClass $slot,
     ): ConsensusRequest {
+        $lease = $this->finishLease();
         $defaultCount = (int) config('llm-client.consensus.default_contributor_count', 3);
         $quorumFraction = (float) config('llm-client.consensus.quorum_fraction', 0.5);
 
@@ -382,7 +496,9 @@ class ConsensusService
             'independence_note' => $independenceNote,
             'estimated_additional_cost' => $estimatedAdditionalCost,
             'started_at' => now(),
-        ]);
+        ] + $lease->bornHeld());
+        $lease->created((string) $request->id);
+        $slot->requestId = (string) $request->id;
 
         $calls = [];
         foreach ($selected as $index => $assignment) {
@@ -394,10 +510,20 @@ class ConsensusService
             ];
         }
 
-        $batchResults = $this->delegationService->delegateBatch($conversation, $calls, $taskBudgetId);
+        $requestId = (string) $request->id;
+        $batchResults = $this->delegationService->delegateBatch($conversation, $calls, $taskBudgetId, fn () => $lease->heartbeat($requestId));
 
-        $request->batch_id = $this->batchIdFromResults($batchResults);
-        $request->save();
+        // Naming the batch is data, and the lease is renewed with it; it is
+        // refused once another finisher holds the request, which then owns
+        // the request's end.
+        $batchId = $this->batchIdFromResults($batchResults);
+        if (!$lease->nameBatch($requestId, $batchId)) {
+            $this->logSuperseded($request, 'when naming its batch');
+
+            return $request->fresh();
+        }
+        $request->batch_id = $batchId;
+        $request->syncOriginalAttribute('batch_id');
 
         $this->finalize($request, $batchResults, $taskBudgetId);
 
@@ -412,8 +538,10 @@ class ConsensusService
      * The request a contributor's run belongs to, when that request's own
      * process is gone: found from the contributor's delegation (the request
      * made it in the conversation, after the request began, with no run of
-     * its own around it). A request is still waiting on its contributors for
-     * the join's own bound, so it is not taken over before that has passed.
+     * its own around it). A request whose finisher holds a live lease is
+     * never returned. A request from before leases existed (no holder) is
+     * still waiting on its contributors for the join's own bound, so it is
+     * not taken over before that has passed.
      */
     public function requestOfContributorRun(string $helperRunId): ?string
     {
@@ -427,15 +555,21 @@ class ConsensusService
             ->whereIn('status', ['in_progress', 'single_contributor_fallback'])
             ->whereNull('completed_at')
             ->where('started_at', '<=', $delegation->started_at)
+            ->where(function ($q) {
+                $q->whereNull('finish_holder')
+                    ->orWhere('finish_lease_expires_at', '<', now()->format('Y-m-d H:i:s.u'));
+            })
             ->orderByDesc('started_at')
             ->first();
         if ($request === null) {
             return null;
         }
 
-        $waiting = (int) config('llm-client.delegation.max_seconds', 120) + DelegationService::JOIN_WAIT_GRACE_SECONDS;
-        if ($request->started_at->gt(now()->subSeconds($waiting))) {
-            return null;
+        if ($request->finish_holder === null) {
+            $waiting = $this->finishLease()->joinBound();
+            if ($request->started_at->gt(now()->subSeconds($waiting))) {
+                return null;
+            }
         }
 
         return (string) $request->id;
@@ -445,12 +579,16 @@ class ConsensusService
      * Finish a request whose process was lost with its contributors still
      * working: finished contributors are reused, interrupted ones resumed,
      * unstarted ones run, and the request is reconciled and its answer posted
-     * to the conversation and delivered on its channel, once. Running it
-     * again changes nothing.
+     * to the conversation and delivered on its channel, once. Runs only while
+     * this process holds the request's lease (the job got it through claim());
+     * a finisher that lost the lease writes nothing.
      */
     public function continueRequest(ConsensusRequest $request): void
     {
-        $request = ConsensusRequest::find($request->id);
+        $lease = $this->finishLease();
+        $id = (string) $request->id;
+
+        $request = ConsensusRequest::find($id);
         if ($request === null || $request->completed_at !== null
             || !in_array($request->status, ['in_progress', 'single_contributor_fallback'], true)) {
             return;
@@ -462,39 +600,101 @@ class ConsensusService
             return;
         }
 
-        $taskBudgetId = Conversation::where('id', $contributors->first()->helper_conversation_id)->value('active_task_budget_id');
+        $taskBudgetId = $this->taskBudgetIdOf($contributors);
 
         if ($request->status === 'single_contributor_fallback') {
-            $result = $this->delegationService->resumeDelegation($contributors->first(), ResumeDriver::Consensus->value);
-            $claimed = ConsensusRequest::where('id', $request->id)->whereNull('completed_at')->update(['completed_at' => now()]);
-            if ($claimed === 0) {
+            if (!$lease->renew($id, $lease->joinBound())) {
+                $this->logSuperseded($request, 'before the helper call');
+
                 return;
             }
 
-            $this->completeSingleContributor($conversation, $request->fresh(), $result, (string) $taskBudgetId);
-            $this->deliverResumedAnswer($conversation, $request->fresh());
+            $result = $this->delegationService->resumeDelegation($contributors->first(), ResumeDriver::Consensus->value);
+
+            if (!$this->completeSingleContributor($conversation, $request->fresh(), $result, (string) $taskBudgetId)) {
+                return;
+            }
+            $this->deliverAfterWin($conversation, $request->fresh());
 
             return;
         }
 
-        $results = $this->delegationService->rejoin($contributors->all());
+        $results = $this->delegationService->rejoin($contributors->all(), fn () => $lease->heartbeat($id));
 
-        // Only the process that wins this claim reconciles and posts. The
-        // request names its batch only once its process has seen the batch
-        // through, so naming it here is the claim: a request already naming
-        // one is being (or has been) finished by someone.
-        $claimed = ConsensusRequest::where('id', $request->id)
-            ->where('status', 'in_progress')
-            ->whereNull('batch_id')
-            ->update(['batch_id' => $contributors->first()->batch_id]);
-        if ($claimed === 0) {
+        // The join may have outlasted this finisher's lease: another one
+        // owns the request then, and this one writes nothing.
+        if ($lease->isLost($id) || !$lease->renew($id)) {
+            $this->logSuperseded($request, 'after the join');
+
             return;
         }
 
         $request = $request->fresh();
+        // The batch is data here: named in the terminal write below.
+        $request->batch_id = $contributors->first()->batch_id;
 
-        $this->finalize($request, $results, $taskBudgetId !== null ? (string) $taskBudgetId : null);
-        $this->deliverResumedAnswer($conversation, $request->fresh());
+        if ($this->finalize($request, $results, $taskBudgetId !== null ? (string) $taskBudgetId : null)) {
+            $this->deliverAfterWin($conversation, $request->fresh());
+        }
+    }
+
+    /**
+     * A request over the interruption bound: ended `failed` through the
+     * lease, and only after that write won, reported to the user once and
+     * its task ended.
+     */
+    public function endAfterRepeatedInterruptions(ConsensusRequest $request): void
+    {
+        $request = ConsensusRequest::find($request->id);
+        if ($request === null || $request->completed_at !== null) {
+            return;
+        }
+
+        $conversation = Conversation::find($request->conversation_id);
+        $taskBudgetId = $this->taskBudgetIdOf($this->contributorsOf($request));
+
+        $won = $this->endUnderLease($request, function () use ($request) {
+            $request->status = 'failed';
+            $request->failure_reason = $this->cutReason('the request could not be finished after repeated interruptions');
+        });
+        if (!$won) {
+            return;
+        }
+
+        try {
+            if ($conversation !== null) {
+                $this->deliverAfterWin($conversation, $request->fresh());
+            }
+        } finally {
+            if ($taskBudgetId !== null) {
+                app(TaskBudgetService::class)->endRequestTask((string) $taskBudgetId, false, 'failed');
+            }
+        }
+    }
+
+    /** The request's task budget, read from its first contributor's conversation. */
+    private function taskBudgetIdOf(\Illuminate\Support\Collection $contributors): ?string
+    {
+        if ($contributors->isEmpty()) {
+            return null;
+        }
+
+        $id = Conversation::where('id', $contributors->first()->helper_conversation_id)->value('active_task_budget_id');
+
+        return $id !== null ? (string) $id : null;
+    }
+
+    /** Delivery after a won write: a delivery failure never changes the outcome of the write. */
+    private function deliverAfterWin(Conversation $conversation, ConsensusRequest $request): void
+    {
+        try {
+            $this->deliverResumedAnswer($conversation, $request);
+        } catch (\Throwable $e) {
+            Log::error('ConsensusService: the finished request could not be delivered', [
+                'request_id' => $request->id,
+                'error_class' => get_class($e),
+            ]);
+        }
     }
 
     /** The request's contributor delegations, oldest first. */

@@ -562,6 +562,11 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
         // contract §1): scoped, depends on the lease.
         $this->app->scoped(\ClarionApp\LlmClient\Services\RunCheckpoint::class);
 
+        // Who is finishing a multi-opinion request: scoped so a queue worker
+        // gets a new holder name for each job, and a finisher keeps its own
+        // for the whole of one.
+        $this->app->scoped(\ClarionApp\LlmClient\Services\ConsensusFinishLease::class);
+
         // The effect classifier and the liveness bound: stateless, resolved
         // on demand.
         $this->app->singleton(\ClarionApp\LlmClient\Services\ToolEffectClassifier::class);

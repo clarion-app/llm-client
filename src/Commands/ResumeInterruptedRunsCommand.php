@@ -6,6 +6,7 @@ use ClarionApp\LlmClient\Jobs\ResumeConsensusRequestJob;
 use ClarionApp\LlmClient\Jobs\ResumeInterruptedRunJob;
 use ClarionApp\LlmClient\Jobs\RunSequenceStageJob;
 use ClarionApp\LlmClient\Models\AgentRun;
+use ClarionApp\LlmClient\Services\ConsensusFinishLease;
 use ClarionApp\LlmClient\Services\ConsensusService;
 use ClarionApp\LlmClient\Services\LegacyRunAssessment;
 use ClarionApp\LlmClient\Services\PausedRunQuery;
@@ -55,8 +56,9 @@ class ResumeInterruptedRunsCommand extends Command
 
         $eligible = $this->findEligibleRuns($now, $cutoff, $exemptRunIds);
         $legacy = $this->findLegacyRuns($cutoff, $exemptRunIds);
+        $stalledRequests = $this->findStalledConsensusRequests($now);
 
-        if (empty($eligible) && empty($legacy)) {
+        if (empty($eligible) && empty($legacy) && empty($stalledRequests)) {
             $this->info('No interrupted runs to resume');
             if ($dryRun) {
                 $this->comment('Dry-run complete — no changes were made');
@@ -67,7 +69,6 @@ class ResumeInterruptedRunsCommand extends Command
 
         $resumed = 0;
         $skipped = 0;
-        $consensusDispatched = [];
 
         foreach ($eligible as $run) {
             $runId = (string) $run->id;
@@ -87,7 +88,7 @@ class ResumeInterruptedRunsCommand extends Command
                     // parent run at all: its contributors lead back to the
                     // request, which one job finishes.
                     if ($this->isParentless($runId)) {
-                        $resumed += $this->resumeConsensusContributor($run, $dryRun, $consensusDispatched);
+                        $resumed += $this->resumeConsensusContributor($run, $dryRun);
                     } else {
                         $this->closeOrphanedHelper($run, $dryRun);
                         $skipped++;
@@ -97,7 +98,7 @@ class ResumeInterruptedRunsCommand extends Command
                     $resumed += $this->resumeSequenceStage($run, $dryRun);
                     break;
                 case ResumeDriver::Consensus:
-                    $resumed += $this->resumeConsensusContributor($run, $dryRun, $consensusDispatched);
+                    $resumed += $this->resumeConsensusContributor($run, $dryRun);
                     break;
                 case ResumeDriver::None:
                 default:
@@ -111,8 +112,16 @@ class ResumeInterruptedRunsCommand extends Command
             $resumed += $this->assessLegacy((string) $legacyRun->id, $dryRun);
         }
 
+        $requestsResumed = 0;
+        foreach ($stalledRequests as $stalled) {
+            $requestsResumed += $this->resumeStalledConsensusRequest($stalled, $dryRun);
+        }
+
         $verb = $dryRun ? 'would be resumed' : 'resumed';
         $this->info("Runs {$verb}: {$resumed}");
+        if ($requestsResumed > 0 || !empty($stalledRequests)) {
+            $this->info("Multi-opinion requests {$verb}: {$requestsResumed}");
+        }
         $this->info("Runs skipped: {$skipped}");
 
         if ($dryRun) {
@@ -254,12 +263,10 @@ class ResumeInterruptedRunsCommand extends Command
      * A multi-opinion request's contributors, orphaned with the request's
      * own process: their runs are batch members with no parent run. One
      * resume job is dispatched per request, found from the contributors; the
-     * compare-and-set on each contributor run lets exactly one sweep pass
-     * dispatch it, and the next only once the detection window has passed.
-     *
-     * @param array<string, string> $dispatched request ids dispatched in this pass
+     * request's own recovery claim lets exactly one sweep pass dispatch it,
+     * and only once its finisher's lease has lapsed.
      */
-    private function resumeConsensusContributor(object $run, bool $dryRun, array &$dispatched): int
+    private function resumeConsensusContributor(object $run, bool $dryRun): int
     {
         $runId = (string) $run->id;
         $requestId = app(ConsensusService::class)->requestOfContributorRun($runId);
@@ -277,12 +284,65 @@ class ResumeInterruptedRunsCommand extends Command
             return 0;
         }
 
-        if (isset($dispatched[$requestId])) {
+        $row = DB::table('consensus_requests')->where('id', $requestId)->first(['finish_holder', 'finish_attempts']);
+        if ($row === null) {
             return 0;
         }
-        $dispatched[$requestId] = $runId;
 
-        ResumeConsensusRequestJob::dispatch($requestId)->onQueue(config('llm-client.resume.queue', 'default'));
+        return $this->mintAndDispatch($requestId, $row->finish_holder !== null ? (string) $row->finish_holder : null, (int) $row->finish_attempts);
+    }
+
+    /**
+     * Requests whose finisher is gone: still unfinished and either holding a
+     * lapsed lease, or (created before leases existed) holder-less and older
+     * than the join's own bound plus the detection window. A live lease is
+     * never listed.
+     *
+     * @return array<int, object>
+     */
+    private function findStalledConsensusRequests($now): array
+    {
+        $lease = app(ConsensusFinishLease::class);
+        $format = 'Y-m-d H:i:s.u';
+
+        return DB::table('consensus_requests')
+            ->whereIn('status', ['in_progress', 'single_contributor_fallback'])
+            ->whereNull('completed_at')
+            ->where(function ($q) use ($now, $lease, $format) {
+                $q->where(function ($q) use ($now, $format) {
+                    $q->whereNotNull('finish_holder')
+                        ->where('finish_lease_expires_at', '<', $now->format($format));
+                })->orWhere(function ($q) use ($now, $lease, $format) {
+                    $q->whereNull('finish_holder')
+                        ->where('started_at', '<', $now->copy()->subSeconds($lease->preUpgradeSeconds())->format($format));
+                });
+            })
+            ->get(['id', 'finish_holder', 'finish_attempts'])
+            ->all();
+    }
+
+    private function resumeStalledConsensusRequest(object $row, bool $dryRun): int
+    {
+        $requestId = (string) $row->id;
+
+        if ($dryRun) {
+            $this->line("  would resume multi-opinion request {$requestId}");
+
+            return 1;
+        }
+
+        return $this->mintAndDispatch($requestId, $row->finish_holder !== null ? (string) $row->finish_holder : null, (int) $row->finish_attempts);
+    }
+
+    /** The request's recovery claim, then one job carrying its token; nothing when another process won. */
+    private function mintAndDispatch(string $requestId, ?string $seenHolder, int $seenAttempts): int
+    {
+        $token = app(ConsensusFinishLease::class)->mintRecovery($requestId, $seenHolder, $seenAttempts);
+        if ($token === null) {
+            return 0;
+        }
+
+        ResumeConsensusRequestJob::dispatch($requestId, $token)->onQueue(config('llm-client.resume.queue', 'default'));
 
         return 1;
     }

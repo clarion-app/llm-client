@@ -166,7 +166,8 @@ class ConsensusServiceFinalizeNoConsensusTest extends TestCase
             'status' => 'in_progress',
             'batch_id' => $batchId,
             'started_at' => now(),
-        ]);
+            // A request made by dispatch() is held by its finisher from the start.
+        ] + app(\ClarionApp\LlmClient\Services\ConsensusFinishLease::class)->bornHeld());
     }
 
     private function makeHelperAgent(string $name): Agent
