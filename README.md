@@ -39,6 +39,55 @@ The store holds both user-stated entries and patterns learned on the user's beha
 
 See `specs/041-declarative-memory-store/quickstart.md` for base API usage and `specs/046-learned-patterns-store/quickstart.md` for learned-pattern behavior verification.
 
+## Running the workers
+
+Long agent tasks run on queued jobs and on scheduled sweeps, so a production install needs the workers below and a
+scheduler. Without them a task still starts, but it is not recovered when a process dies and its progress and
+expiry notices are never sent.
+
+### Queues and workers
+
+| Queue | What runs on it | Workers |
+|---|---|---|
+| `http` | streamed agent steps (`AgentStreamStepJob`) | one or more; a streamed step holds its worker for the whole model call |
+| `delegation-batches` | helper batch members (`RunDelegationBatchMemberJob`) | **at least two**, so a batch can run its members side by side and one worker dying does not stop the others |
+| `default` | resume jobs (`ResumeInterruptedRunJob`, `ResumeConsensusRequestJob`) and, unless you move it, the progress status emission | one or more |
+| `sequence-runs` | sequence stages | one |
+| the progress queue (`llm-client.progress.queue`, env `LLM_CLIENT_PROGRESS_QUEUE`, default `default`) | `EmitRunProgressJob`, the per-run status message | the `default` worker is enough; give it its own worker if status messages lag behind long model calls |
+
+Other queues (`managed-tasks`, `eval-runs`) need a worker only if you use those features. Example:
+
+```bash
+php artisan queue:work --queue=http
+php artisan queue:work --queue=delegation-batches   # run this one twice
+php artisan queue:work --queue=default
+php artisan queue:work --queue=sequence-runs
+```
+
+### `retry_after` must exceed the stream job timeout
+
+For the queue connection the workers use, `queue.connections.<conn>.retry_after` must be **greater than**
+`llm-client.resume.stream_job_timeout_seconds` (default 600, env `LLM_CLIENT_RESUME_STREAM_JOB_TIMEOUT_SECONDS`).
+If `retry_after` is shorter, the queue hands a still-running streamed step to a second worker once `retry_after`
+has passed, and two workers run the same step. Check both values:
+
+```bash
+php artisan config:show queue.connections.database.retry_after
+php artisan config:show llm-client.resume.stream_job_timeout_seconds
+```
+
+Replace `database` with your connection. Raise `retry_after` (or lower the timeout) until the first number is the
+larger one. There is no boot warning for this rule.
+
+### The scheduler
+
+Recovery runs from scheduled sweeps: resuming interrupted runs, expiring unanswered questions, emitting progress,
+and resolving abandoned runs. They only run while the Laravel scheduler runs, so add one cron line:
+
+```cron
+* * * * * cd /path/to/your/app && php artisan schedule:run >> /dev/null 2>&1
+```
+
 ## Testing
 
 ### Test Suites
