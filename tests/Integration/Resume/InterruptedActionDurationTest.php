@@ -10,6 +10,7 @@ use ClarionApp\LlmClient\Services\ActionLiveness;
 use ClarionApp\LlmClient\Services\AgentLoopService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Integration\AssembledSystemTestCase;
 use Tests\Integration\Harness\DrivesDatabaseQueue;
@@ -214,6 +215,59 @@ class InterruptedActionDurationTest extends AssembledSystemTestCase
         $tool = $this->actionOf($run->id, 'tool_invocation', 'failure', 'execute_operation');
         $this->assertSame('interrupted — outcome unknown', $tool->failure_reason);
         $this->assertEndedAt($tool, $lastSign, 'the outcome-unknown tool call');
+    }
+
+    // ---------------------------------------------------------------
+    // An effect-free tool that is run again
+    // ---------------------------------------------------------------
+
+    /** @return array<string, array{string}> */
+    public static function lostEffectFreeCallPoints(): array
+    {
+        return [
+            'the worker died inside the call' => ['after_tool_started'],
+            'the worker died after opening the call\'s action, before recording the call' => ['before_tool_started'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('lostEffectFreeCallPoints')]
+    public function r4d_an_effect_free_tool_run_again_leaves_no_action_counting_the_downtime(string $point): void
+    {
+        $this->scenario = 'interrupted_action_duration_rerun';
+        config(['llm-client.progress.liveness_interval_seconds' => 0]);
+        $this->setupLedgerJourney();
+        Carbon::setTestNow($this->start());
+        $conversation = $this->syncConversation();
+        $this->scriptLedgerSteps(1);
+
+        // The ledger write finished; the worker died inside the second call, an effect-free one.
+        $this->killAt(
+            fn () => $this->app->make(AgentLoopService::class)->run($conversation, 'Write to the ledger.'),
+            $point,
+            2,
+        );
+        $run = $this->latestRun($conversation);
+        $lastSign = $this->workerSeenAlive($conversation, self::WORKED_SECONDS);
+
+        $this->sweepAndWork($conversation, $this->start()->addSeconds(self::DOWNTIME_SECONDS));
+
+        $finished = $this->latestRun($conversation);
+        $this->assertSame('completed', $finished->end_state);
+        $this->assertLessThan(
+            self::DOWNTIME_SECONDS * 1000 / 2,
+            (int) $finished->tool_exec_ms,
+            'the run\'s tool time does not include the ten minutes it was down',
+        );
+        $clamped = array_filter($this->ledger()->observedLogs, fn (array $log) => str_contains($log['message'], 'product_ms clamped'));
+        $this->assertSame([], array_values($clamped), 'no latency figure had to be clamped');
+
+        $interrupted = DB::table('agent_run_actions')
+            ->where('run_id', $run->id)->where('action_type', 'tool_invocation')->where('target', 'list_applications')
+            ->where('outcome', 'unfinished')->get();
+        $this->assertCount(1, $interrupted, 'the interrupted attempt is closed unfinished');
+        $this->assertSame('interrupted', $interrupted[0]->failure_reason);
+        $this->assertEndedAt($interrupted[0], $lastSign, 'the interrupted effect-free call');
     }
 
     // ---------------------------------------------------------------

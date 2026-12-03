@@ -228,6 +228,42 @@ class ConsensusFinishRecoveryTest extends AssembledSystemTestCase
         $this->assertSame(0, $this->queuedResumeJobs(), 'nothing more is dispatched');
     }
 
+    /**
+     * SC-003 ("wherever in the request it died") and FR-002: a request whose
+     * process died after creating it and before asking any contributor has
+     * nothing to resume. Its first recovery ends it with the report and ends
+     * its task, rather than leaving it to lapse until the interruption bound.
+     */
+    #[Test]
+    public function a_process_that_dies_before_asking_any_contributor_ends_the_request_at_its_first_recovery(): void
+    {
+        $this->scenario = 'consensus_finish_recovery';
+        $conversation = $this->rootConversation('sync', $this->coordinator);
+        $request = $this->requestOfAProcessDeadBeforeAnyContributor($conversation);
+
+        $this->moveClock($this->leaseSeconds() + 30);
+        $out = $this->runSweep();
+        $this->assertSame(1, $this->queuedResumeJobs(), "the sweep hands the request to one job (sweep said: {$out})");
+        $this->ledger->expect('ConsensusService:*');
+        $this->workOnce();
+
+        $request = ConsensusRequest::find($request->id);
+        $this->assertSame('failed', $request->status, 'the first recovery ends the request; it does not wait for the bound');
+        $this->assertNotNull($request->completed_at);
+        $this->assertSame(1, (int) $request->finish_attempts, 'one recovery was enough');
+        $this->assertNull($request->finish_holder, 'the lease is released with the terminal write');
+        $report = app(TaskResumeText::class)->consensusRequestNotAnswered();
+        $this->assertCount(1, Message::where('conversation_id', $conversation->id)->where('content', $report)->get(), 'the report is posted once');
+        $this->assertSame(1, count(array_keys($this->telegram->textsFor($conversation->id), $report, true)), 'and delivered once');
+        $this->assertSame('ended', TaskBudget::where('scope', TaskBudget::SCOPE_CONSENSUS)->firstOrFail()->state->value, 'the request\'s task ended with it');
+        $this->assertSame(0, Delegation::count(), 'the recovery asked no contributor');
+        $this->assertSame(0, $this->judgeRequests());
+
+        $this->moveClock(3600);
+        $this->runSweep();
+        $this->assertSame(0, $this->queuedResumeJobs(), 'nothing is dispatched for it afterwards');
+    }
+
     #[Test]
     public function r1f_a_process_that_dies_before_naming_its_batch_is_recovered_within_the_window(): void
     {
@@ -560,6 +596,51 @@ class ConsensusFinishRecoveryTest extends AssembledSystemTestCase
         return $request;
     }
 
+    /**
+     * The request's process dies after creating the request and before
+     * writing its first contributor's row. No fault point precedes that row,
+     * so the death is taken at the point right after it and the tables are
+     * shaped: put back as they were then, without that one delegation row
+     * and the helper conversation it named.
+     */
+    private function requestOfAProcessDeadBeforeAnyContributor(Conversation $conversation): ConsensusRequest
+    {
+        Queue::fake([ResumeInterruptedRunJob::class, RunDelegationBatchMemberJob::class]);
+        $tree = null;
+        $this->injectFaults(function (string $point) use (&$tree) {
+            if ($point !== 'after_delegation_row' || $tree !== null) {
+                return;
+            }
+            $tree = $this->snapshotTree();
+            throw new InjectedFault('the request process died');
+        });
+
+        $this->ledger->expect('the request process died');
+        try {
+            $this->postRequest($conversation);
+        } catch (\Throwable) {
+            // The request's response is gone with its process.
+        }
+        $this->assertNotNull($tree, 'the request reached its first contributor');
+        $helperConversations = array_map(fn (array $row) => $row['helper_conversation_id'], $tree['agent_delegations']);
+        $tree['agent_delegations'] = [];
+        $tree['conversations'] = array_values(array_filter($tree['conversations'], fn (array $row) => !in_array($row['id'], $helperConversations, true)));
+        $this->restoreTree($tree);
+        $this->app->instance(FaultInjector::class, new class implements FaultInjector {
+            public function reach(string $point): void
+            {
+            }
+        });
+
+        $request = ConsensusRequest::firstOrFail();
+        $this->assertSame('in_progress', $request->status, 'precondition: the request never finished');
+        $this->assertNotNull($request->finish_holder, 'precondition: the request was born held');
+        $this->assertSame(0, Delegation::count(), 'precondition: no contributor was asked');
+        $this->assertSame('running', TaskBudget::where('scope', TaskBudget::SCOPE_CONSENSUS)->firstOrFail()->state->value, 'precondition: the request\'s task is open');
+
+        return $request;
+    }
+
     /** One contributor finished, one stalled mid-contribution, one never started; the request's process gone. */
     private function requestWithAStalledContributor(Conversation $conversation): ConsensusRequest
     {
@@ -592,12 +673,16 @@ class ConsensusFinishRecoveryTest extends AssembledSystemTestCase
         return $request;
     }
 
-    /** The request, its batch named, held by a finisher that is gone and whose lease has lapsed. */
+    /**
+     * The request, its batch named, held by a finisher that is gone and whose
+     * lease has lapsed. The holder is the one the dead process itself left
+     * (the request is born held); only the batch name and the lapse are
+     * shaped.
+     */
     private function shapeAsFinishedByADeadHolder(ConsensusRequest $request): void
     {
         DB::table('consensus_requests')->where('id', $request->id)->update([
             'batch_id' => Delegation::whereNotNull('batch_id')->value('batch_id'),
-            'finish_holder' => (string) Str::uuid(),
             'finish_lease_expires_at' => now()->subSecond()->format('Y-m-d H:i:s.u'),
             'finish_attempts' => 0,
         ]);

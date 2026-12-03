@@ -23,6 +23,7 @@ class ConsensusKilledBeforeFinalizeTest extends RealProcessTestCase
     private const WINDOW = 10;
     private const CADENCE = 5;
     private const JUDGE_BOUND = 20;
+    private const DEFAULT_WORKERS = ['worker:default', 'worker:default#2'];
     private const ANSWER = 'The contributors agree: the live answer.';
 
     private function scenario(int $judgeDelayMs): LiveScenario
@@ -50,7 +51,10 @@ class ConsensusKilledBeforeFinalizeTest extends RealProcessTestCase
     private function startRequest(string $conversationId)
     {
         $this->assignJudge();
-        $this->live->start('web', 'worker:default', 'worker:delegation-batches', 'cron');
+        // Two workers on the default queue: the backend's own five-second job runs there every few seconds, and a
+        // recovery job that waited behind it for longer than the (shortened) lease would be superseded by the next
+        // mint and counted as an interruption that never happened.
+        $this->live->start('web', ...self::DEFAULT_WORKERS, ...['worker:delegation-batches', 'cron']);
 
         return $this->clientFor(0)->consensusDetached('Which colour is best, and why?', $conversationId);
     }
@@ -168,10 +172,12 @@ class ConsensusKilledBeforeFinalizeTest extends RealProcessTestCase
                 break;
             }
             if ($this->judgeRequests() >= $kills + 2) {
-                $this->live->kill('worker:default');
+                foreach (self::DEFAULT_WORKERS as $worker) {
+                    $this->live->kill($worker);
+                }
                 $kills++;
                 usleep(500_000);
-                $this->live->start('worker:default');
+                $this->live->start(...self::DEFAULT_WORKERS);
             }
             usleep(100_000);
         }

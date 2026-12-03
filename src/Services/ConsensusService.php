@@ -597,6 +597,18 @@ class ConsensusService
         $conversation = Conversation::find($request->conversation_id);
         $contributors = $this->contributorsOf($request);
         if ($conversation === null || $contributors->isEmpty()) {
+            // Nothing to resume: the process died before asking any
+            // contributor, or the conversation is gone. Ended now, under this
+            // finisher's lease, rather than lapsing lease after lease until
+            // the interruption bound ends it.
+            Log::warning('ConsensusService: a recovered request had nothing to resume and was ended unanswered', [
+                'request_id' => $id,
+                'conversation_found' => $conversation !== null,
+            ]);
+            $this->endUnanswered($request, $conversation, $contributors, $conversation === null
+                ? 'the request could not be finished: its conversation is gone'
+                : 'the request could not be finished: it stopped before any contributor was asked');
+
             return;
         }
 
@@ -650,12 +662,26 @@ class ConsensusService
             return;
         }
 
-        $conversation = Conversation::find($request->conversation_id);
-        $taskBudgetId = $this->taskBudgetIdOf($this->contributorsOf($request));
+        $this->endUnanswered(
+            $request,
+            Conversation::find($request->conversation_id),
+            $this->contributorsOf($request),
+            'the request could not be finished after repeated interruptions',
+        );
+    }
 
-        $won = $this->endUnderLease($request, function () use ($request) {
+    /**
+     * Ends a request `failed` with $reason through the lease; only after that
+     * write won, the "not answered" report is posted and delivered once and
+     * the request's task ended.
+     */
+    private function endUnanswered(ConsensusRequest $request, ?Conversation $conversation, \Illuminate\Support\Collection $contributors, string $reason): void
+    {
+        $taskBudgetId = $this->requestTaskBudgetId($request, $contributors);
+
+        $won = $this->endUnderLease($request, function () use ($request, $reason) {
             $request->status = 'failed';
-            $request->failure_reason = $this->cutReason('the request could not be finished after repeated interruptions');
+            $request->failure_reason = $this->cutReason($reason);
         });
         if (!$won) {
             return;
@@ -670,6 +696,34 @@ class ConsensusService
                 app(TaskBudgetService::class)->endRequestTask((string) $taskBudgetId, false, 'failed');
             }
         }
+    }
+
+    /**
+     * The request's task budget. Read from its first contributor's
+     * conversation; with no contributor asked, it is the consensus task
+     * opened on the request's conversation just before the request row,
+     * provided no helper conversation already works under it (that would be
+     * another request's).
+     */
+    private function requestTaskBudgetId(ConsensusRequest $request, \Illuminate\Support\Collection $contributors): ?string
+    {
+        if ($contributors->isNotEmpty()) {
+            return $this->taskBudgetIdOf($contributors);
+        }
+
+        $task = TaskBudget::where('root_conversation_id', $request->conversation_id)
+            ->where('scope', TaskBudget::SCOPE_CONSENSUS)
+            ->where('state', \ClarionApp\LlmClient\ValueObjects\TaskBudgetState::Running->value)
+            // The request's start is stored to the second; its task was
+            // opened just before it, within that second or earlier.
+            ->where('created_at', '<', $request->started_at->copy()->addSecond()->format('Y-m-d H:i:s.u'))
+            ->orderByDesc('created_at')
+            ->first();
+        if ($task === null || Conversation::where('active_task_budget_id', $task->id)->exists()) {
+            return null;
+        }
+
+        return (string) $task->id;
     }
 
     /** The request's task budget, read from its first contributor's conversation. */

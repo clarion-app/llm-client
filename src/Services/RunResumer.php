@@ -417,8 +417,40 @@ class RunResumer
             }
         }
 
+        $this->closeLostToolActions($plan, $lastSign);
+
         if (!empty($labels)) {
             $this->postNotice($conversation, $run, 'outcome_unknown', app(TaskResumeText::class)->outcomeUnknownNotice($labels));
+        }
+    }
+
+    /**
+     * The tool actions the dead worker left open in the step being finished
+     * (an effect-free call that is run again, or one whose worker died
+     * between opening its action and recording the call) end where the
+     * worker last showed signs of life. Left open they are swept up when the
+     * run ends, which counts the downtime as tool time. An action of a call
+     * resolved from its own record is that record's to close.
+     */
+    private function closeLostToolActions(ResumePlan $plan, Carbon $lastSign): void
+    {
+        $durableActions = [];
+        $checkpoint = json_decode((string) DB::table('agent_run_steps')->where('id', $plan->openStepId)->value('checkpoint'), true);
+        foreach ($plan->dispositions as $callId => $disposition) {
+            if ($disposition->kind === CallDispositionKind::ResolveDurable) {
+                $durableActions[] = $checkpoint['calls'][$callId]['action_id'] ?? null;
+            }
+        }
+
+        $open = DB::table('agent_run_actions')
+            ->where('step_id', $plan->openStepId)
+            ->where('action_type', ActionType::ToolInvocation->value)
+            ->where('outcome', ActionOutcome::InProgress->value)
+            ->pluck('id');
+        foreach ($open as $actionId) {
+            if (!in_array((string) $actionId, $durableActions, true)) {
+                app(RunTraceRecorder::class)->closeInterruptedAction((string) $actionId, ActionOutcome::Unfinished, 'interrupted', $lastSign);
+            }
         }
     }
 
