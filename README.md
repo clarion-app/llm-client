@@ -88,6 +88,61 @@ and resolving abandoned runs. They only run while the Laravel scheduler runs, so
 * * * * * cd /path/to/your/app && php artisan schedule:run >> /dev/null 2>&1
 ```
 
+## One-shot model requests for other packages
+
+Another package can send one single-turn request to exactly one named model server and model, and get the answer back, without a conversation. The whole public surface is four types: `Contracts\OneShotModelRequests` (resolved from the container), `ValueObjects\OneShotRequest`, `ValueObjects\OneShotResult` and `ValueObjects\OneShotFailureKind`.
+
+```php
+use ClarionApp\LlmClient\Contracts\OneShotModelRequests;
+use ClarionApp\LlmClient\ValueObjects\OneShotRequest;
+
+$result = app(OneShotModelRequests::class)->ask(new OneShotRequest(
+    userId: $user->id,
+    source: 'project-portfolio',          // /^[a-z0-9-]{1,64}\z/
+    serverId: $serverId,                  // llm_servers.id
+    model: 'qwen2.5-7b-instruct',         // sent exactly as given
+    instructions: 'Write one sentence describing this project.', // may be ''
+    text: $facts,                         // non-empty
+));
+
+if ($result->succeeded()) {
+    $description = $result->text;        // trimmed; $result->usageRecordId is set
+} else {
+    // $result->failureKind decides what to do; $result->reason is safe to show and store.
+}
+```
+
+`ask()` never throws. What it guarantees:
+
+1. **Exact target.** Only the named server is contacted, once, with the named model. No role assignment, default or fallback is consulted, and the request is never repeated or sent elsewhere.
+2. **Shape.** A system message from the instructions (left out when empty) and one user message, formatted for the server's provider family (Anthropic gets the instructions as `system`). No tools, no streaming, no retry.
+3. **Same connection path** as conversation work: the registered provider for the server's type, the stored address and key, and the per-provider time limit (`LLM_OPENAI_TIMEOUT`, `LLM_ANTHROPIC_TIMEOUT`, default 240 s). The caller cannot change it.
+4. **No conversation** and no message is created.
+5. **Recording.** Success means the answer was received *and* recorded: exactly one `usage_records` row with the user, `source`, `server_id` and `server_name` (as at write time), the requested model (cut to 128), tokens (estimated and flagged when not reported), cost by the existing pricing rules, and no conversation, agent or task. Only the user's `usage_summaries` and `cost_summaries` rows are incremented, so user and installation totals include it and conversation and agent totals do not. If the record cannot be written the result is `failed` and the answer is discarded. `GET usage-records/{id}` shows `source`, `server_id` and `server_name` (null on conversation records).
+6. **Failures record nothing**: no usage, no summary, no reservation. A failure after admission leaves the request's system run closed `failed` with the fixed sentence.
+7. **Spending ceilings** apply as to other system work: a reached stop-mode ceiling refuses before anything is sent; warn mode proceeds and warns once. Accepted properties: no reservation is placed (no conversation), so one request, or several in parallel jobs, can take spend past a stop ceiling before the next admission sees it; and the gate admits each user once per request or job, so later one-shot requests in the same job are not re-checked. Make one request per job, or accept this.
+8. **Run trace.** With run tracing on (the default) each admitted request leaves one `system_initiated` run with no conversation and `source` set. Input refusals leave none.
+9. **Ambient state.** The record never takes a `run_id` or `task_budget_id` from `Context`, and `Context` holds exactly what it held before when `ask()` returns, on failure too.
+10. **Trust.** The calling package acts for `userId`; a signed-in user, if any, is ignored.
+
+| Kind | Sentence |
+|---|---|
+| `invalid_request` | "No user was named for the request." / "The source name must be 1 to 64 lowercase letters, digits or hyphens." / "No model server was named for the request." / "No model was named for the request." / "The request text is empty." / "The named user does not exist." |
+| `unknown_server` | "The named model server does not exist." |
+| `spending_limit` | "A spending limit has been reached, so the request was not sent." |
+| `unreachable` | "The model server could not be reached." |
+| `timed_out` | "The model server did not answer in time." |
+| `server_error` | "The model server refused or failed the request (HTTP {status})." |
+| `unusable_answer` | "The model server's answer could not be used." |
+| `failed` | "The model request could not be completed." |
+
+The only interpolated value is the integer HTTP status; no server, Guzzle, cURL or PHP text ever reaches a sentence, a log line or the run trace. Two cases end in the generic `failed`: an Anthropic-typed server with no stored key (refused before anything is sent), and an answer whose usage record could not be written.
+
+Existing behaviour, documented rather than changed:
+
+- **Redirects.** A redirect from the named server is followed by the provider client exactly as for conversation work (Guzzle defaults: up to 5 hops, a 302 POST becomes a bodyless GET, `Authorization` is dropped across origins, but an Anthropic `x-api-key` header is kept). Point servers only at addresses you trust.
+- **llama.cpp time limit.** llama.cpp-typed servers are fixed at 240 s: the key `llm-client.providers.llama.cpp.timeout` is unreachable through Laravel's dotted lookup, so `LLM_LLAMA_CPP_TIMEOUT` has no effect, for conversation work and one-shot requests alike.
+
 ## Testing
 
 ### Test Suites
