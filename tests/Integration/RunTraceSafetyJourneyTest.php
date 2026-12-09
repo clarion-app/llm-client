@@ -145,6 +145,9 @@ class RunTraceSafetyJourneyTest extends AssembledSystemTestCase
         $this->app->make(AgentLoopService::class)->start($fixture->conversation);
 
         $stream->extractDispatchedJobs();
+        // The fake queue keeps every job pushed since the test began, so slot 0
+        // is still the control run's job. Drive the one this run just dispatched.
+        $stream->setCurrentSlot(count($stream->capturedData()) - 1);
 
         $toolCallResponse = $this->script()->serve();
         $sseChunks = $this->buildSseChunks($toolCallResponse);
@@ -371,6 +374,11 @@ class RunTraceSafetyJourneyTest extends AssembledSystemTestCase
 
             $stream = $this->stream();
             $stream->extractDispatchedJobs();
+            // The fake queue keeps every job pushed since the test began, and
+            // reset() points back at slot 0 (the first iteration's job). Drive
+            // the job this iteration just dispatched, so its run, step and
+            // action ids are the ones finished.
+            $stream->setCurrentSlot(count($stream->capturedData()) - 1);
 
             $response = $this->script()->serve();
             $sseChunks = $this->buildSseChunks($response);
@@ -398,6 +406,11 @@ class RunTraceSafetyJourneyTest extends AssembledSystemTestCase
 
             $stream = $this->stream();
             $stream->extractDispatchedJobs();
+            // The fake queue keeps every job pushed since the test began, and
+            // reset() points back at slot 0 (the first iteration's job). Drive
+            // the job this iteration just dispatched, so its run, step and
+            // action ids are the ones finished.
+            $stream->setCurrentSlot(count($stream->capturedData()) - 1);
 
             $response = $this->script()->serve();
             $sseChunks = $this->buildSseChunks($response);
@@ -406,6 +419,28 @@ class RunTraceSafetyJourneyTest extends AssembledSystemTestCase
 
             $recordingTimes[] = microtime(true) - $start;
         }
+
+        // The last recording iteration must have finished the run it started:
+        // one completed run with one step and no action left in progress. If
+        // the stream were finished with another job's payload, a second run
+        // would be minted and the real one left open, which would also
+        // loosen the budget below.
+        $runs = DB::table('agent_runs')->get();
+        $this->assertCount(1, $runs, 'The last recording iteration must record exactly one run');
+        $this->assertSame('completed', $runs->first()->end_state, 'The recorded run must be completed');
+        $this->assertSame(
+            1,
+            DB::table('agent_run_steps')->where('run_id', $runs->first()->id)->count(),
+            'The recorded run must have exactly one step'
+        );
+        $this->assertSame(
+            0,
+            DB::table('agent_run_actions')
+                ->where('run_id', $runs->first()->id)
+                ->where('outcome', 'in_progress')
+                ->count(),
+            'No action of the recorded run may be left in progress'
+        );
 
         // ---- Compute medians ----
         $controlMedian = $this->median($controlTimes);
