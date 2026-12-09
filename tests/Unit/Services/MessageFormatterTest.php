@@ -83,7 +83,7 @@ class MessageFormatterTest extends TestCase
     }
 
     #[Test]
-    public function anthropic_maps_user_role_to_human()
+    public function anthropic_keeps_user_role_as_user()
     {
         $messages = [
             ['role' => 'user', 'content' => 'Hello'],
@@ -91,7 +91,7 @@ class MessageFormatterTest extends TestCase
 
         $result = $this->formatter->formatForProvider($messages, ProviderType::Anthropic);
 
-        $this->assertEquals('human', $result['messages'][0]['role']);
+        $this->assertEquals('user', $result['messages'][0]['role']);
     }
 
     #[Test]
@@ -120,7 +120,7 @@ class MessageFormatterTest extends TestCase
         $this->assertEquals('Be kind.', $result['system']);
         $this->assertCount(2, $result['messages']);
 
-        $this->assertEquals('human', $result['messages'][0]['role']);
+        $this->assertEquals('user', $result['messages'][0]['role']);
         $this->assertEquals('Hello', $result['messages'][0]['content']);
         $this->assertEquals('assistant', $result['messages'][1]['role']);
         $this->assertEquals('Hi! How can I help?', $result['messages'][1]['content']);
@@ -158,9 +158,9 @@ class MessageFormatterTest extends TestCase
         // Anthropic removes system, maps roles, preserves order
         $anthropic = $this->formatter->formatForProvider($messages, ProviderType::Anthropic);
         $this->assertCount(4, $anthropic['messages']);
-        $this->assertEquals('human', $anthropic['messages'][0]['role']);
+        $this->assertEquals('user', $anthropic['messages'][0]['role']);
         $this->assertEquals('assistant', $anthropic['messages'][1]['role']);
-        $this->assertEquals('human', $anthropic['messages'][2]['role']);
+        $this->assertEquals('user', $anthropic['messages'][2]['role']);
         $this->assertEquals('assistant', $anthropic['messages'][3]['role']);
     }
 
@@ -216,7 +216,7 @@ class MessageFormatterTest extends TestCase
     }
 
     #[Test]
-    public function anthropic_converts_tool_result_messages_to_human_blocks()
+    public function anthropic_converts_tool_result_messages_to_user_tool_result_blocks()
     {
         $messages = [
             [
@@ -232,7 +232,7 @@ class MessageFormatterTest extends TestCase
         $result = $this->formatter->formatForProvider($messages, ProviderType::Anthropic);
 
         $toolMsg = $result['messages'][1];
-        $this->assertEquals('human', $toolMsg['role']);
+        $this->assertEquals('user', $toolMsg['role']);
         $this->assertIsArray($toolMsg['content']);
         $block = $toolMsg['content'][0];
         $this->assertEquals('tool_result', $block['type']);
@@ -264,10 +264,10 @@ class MessageFormatterTest extends TestCase
         $this->assertEquals('tool_use', $assistant['content'][0]['type']);
         $this->assertEquals('tool_use', $assistant['content'][1]['type']);
 
-        // Tool results aggregated into single human message
+        // Tool results aggregated into single user message
         $toolResult = $result['messages'][1];
-        $this->assertEquals('human', $toolResult['role']);
-        // Both tool results should be in the same aggregated human message
+        $this->assertEquals('user', $toolResult['role']);
+        // Both tool results should be in the same aggregated user message
         $this->assertCount(2, $toolResult['content']);
         $this->assertEquals('tool_result', $toolResult['content'][0]['type']);
         $this->assertEquals('tool_result', $toolResult['content'][1]['type']);
@@ -292,6 +292,45 @@ class MessageFormatterTest extends TestCase
         $this->assertIsArray($msg['content']);
         $this->assertCount(1, $msg['content']);
         $this->assertEquals('tool_use', $msg['content'][0]['type']);
+    }
+
+    #[Test]
+    public function anthropic_messages_only_ever_carry_user_or_assistant_roles()
+    {
+        // The Messages API accepts only `user` and `assistant`; tool results
+        // travel as a `user` message of tool_result blocks.
+        $messages = [
+            ['role' => 'system', 'content' => 'Be kind.'],
+            ['role' => 'user', 'content' => 'Find two things'],
+            [
+                'role' => 'assistant',
+                'content' => 'Looking.',
+                'tool_calls' => [
+                    ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'list', 'arguments' => '{}']],
+                    ['id' => 'call_2', 'type' => 'function', 'function' => ['name' => 'get', 'arguments' => '{"id":1}']],
+                ],
+            ],
+            ['role' => 'tool', 'tool_call_id' => 'call_1', 'content' => 'List result'],
+            ['role' => 'tool', 'tool_call_id' => 'call_2', 'content' => 'Get result'],
+            ['role' => 'assistant', 'content' => 'Done.'],
+            ['role' => 'user', 'content' => 'Thanks'],
+        ];
+
+        $result = $this->formatter->formatForProvider($messages, ProviderType::Anthropic);
+
+        $roles = array_column($result['messages'], 'role');
+        $this->assertSame(['user', 'assistant', 'user', 'assistant', 'user'], $roles);
+        foreach ($roles as $role) {
+            $this->assertContains($role, ['user', 'assistant']);
+        }
+
+        // The tool results stay one aggregated user message, separate from the
+        // plain user text around it.
+        $this->assertSame('Find two things', $result['messages'][0]['content']);
+        $this->assertCount(2, $result['messages'][2]['content']);
+        $this->assertSame('tool_result', $result['messages'][2]['content'][0]['type']);
+        $this->assertSame('tool_result', $result['messages'][2]['content'][1]['type']);
+        $this->assertSame('Thanks', $result['messages'][4]['content']);
     }
 
     /* ------------------------------------------------------------------ */

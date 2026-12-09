@@ -9,9 +9,10 @@ use Illuminate\Support\Facades\Log;
  * Provider-aware message formatter.
  *
  * Transforms pre-expanded OpenAI-format message arrays into provider-specific
- * formats. The formatter extracts system messages for Anthropic, maps roles
- * (user → human), and converts tool call/result sequences into provider-specific
- * content blocks.
+ * formats. For Anthropic the formatter extracts system messages, emits only
+ * the `user` and `assistant` roles the Messages API accepts, and converts tool
+ * call/result sequences into content blocks (tool results travel as a `user`
+ * message of `tool_result` blocks).
  *
  * Input format (OpenAI, produced by AgentLoopService::buildMessagesPayload()):
  *   [
@@ -81,10 +82,10 @@ class MessageFormatter
      * Format messages for the Anthropic API.
      *
      * - Extracts system messages to the `system` key.
-     * - Maps `user` → `human`, preserves `assistant`.
+     * - Keeps `user` and `assistant`; no other role is ever emitted.
      * - Converts tool_calls to `tool_use` content blocks.
      * - Converts tool role messages to `tool_result` content blocks.
-     * - Aggregates consecutive tool results into a single human message.
+     * - Aggregates consecutive tool results into a single user message.
      */
     private function formatAnthropic(array $messages): array
     {
@@ -146,7 +147,7 @@ class MessageFormatter
 
             match ($role) {
                 'user' => $result[] = [
-                    'role' => 'human',
+                    'role' => 'user',
                     'content' => $content ?? '',
                 ],
                 'assistant' => $result[] = $this->formatAssistantMessage($content, $toolCalls),
@@ -208,8 +209,8 @@ class MessageFormatter
     /**
      * Handle a tool role message.
      *
-     * Converts to a human message with tool_result content blocks.
-     * Aggregates consecutive tool results into a single human message
+     * Converts to a user message with tool_result content blocks.
+     * Aggregates consecutive tool results into a single user message
      * when the previous message was already a tool_result aggregation.
      *
      * @param array $result The result messages array (passed by reference)
@@ -230,18 +231,18 @@ class MessageFormatter
             'content' => $msg['content'] ?? '',
         ];
 
-        // Check if the last result message is already a human with tool_result blocks
+        // Check if the last result message is already a user message with tool_result blocks
         // → aggregate into that same message
         $lastIndex = count($result) - 1;
         if ($lastIndex >= 0
-            && $result[$lastIndex]['role'] === 'human'
+            && $result[$lastIndex]['role'] === 'user'
             && is_array($result[$lastIndex]['content'])
             && !empty($result[$lastIndex]['content'][0]['type'] ?? '')
             && $result[$lastIndex]['content'][0]['type'] === 'tool_result') {
             $result[$lastIndex]['content'][] = $toolResultBlock;
         } else {
             $result[] = [
-                'role' => 'human',
+                'role' => 'user',
                 'content' => [$toolResultBlock],
             ];
         }

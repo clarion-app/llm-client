@@ -88,6 +88,11 @@ class BudgetEnforcementGuardTest extends TestCase
         'Services/RoleTestRunner.php',
         'OpenAIGenerateConversationTitleRequest.php',
 
+        // One-shot model requests from other packages: the provider call is
+        // made only inside RunTraceRecorder::traceSystemRun(), so the named
+        // user's (and the installation's) ceilings are consulted first.
+        'Services/OneShotModelRequestService.php',
+
         // Embedding calls BudgetGate::admit() DIRECTLY rather than going
         // through traceSystemRun(). Almost every embedding here is a query
         // embedded while a live turn assembles its context, so wrapping it
@@ -149,6 +154,7 @@ class BudgetEnforcementGuardTest extends TestCase
         'Services/ConversationCondenser.php',
         'Services/EmbeddingService.php',
         'Services/RoleTestRunner.php',
+        'Services/OneShotModelRequestService.php',
         'Services/RubricJudge.php',
         'Services/ConsensusReconciliationJudge.php',
         'Jobs/GenerateEpisodicMemoryJob.php',
