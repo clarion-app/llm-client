@@ -230,16 +230,28 @@ class RunTraceSafetyJourneyTest extends AssembledSystemTestCase
     }
 
     /**
-     * T048 [US3]: SC-007 benchmark — added per-step time ≤ 5 ms and total
-     * added time ≤ 50 ms, measured against a control run with
+     * T048 [US3]: SC-007 benchmark — recording overhead stays within the
+     * per-step and per-action budgets, measured against a control run with
      * run_trace.enabled => false, on BOTH delivery paths.
      *
-     * The 1% end-to-end budget is designed for production response times
-     * where LLM calls dominate (seconds). In the test environment with
-     * mocked instant calls, the base time is ~3ms, making any DB writes
-     * a large percentage. The absolute overhead bounds are the meaningful
-     * metric here: the trace writes add ~0.9ms total (4 DB statements),
-     * which is ~0.04% of a typical 2s production response.
+     * The bound is derived from two specs:
+     *  - 062 SC-007: run recording adds no more than 5 ms per step. This
+     *    covers the run and step records themselves.
+     *  - 068 SC-007: recording a single action adds under 5 ms. Spec 068
+     *    added per-action records (model call, final answer, ...) on top of
+     *    062's step record, each with its own budget.
+     * So the conversation may add at most 5 ms × steps recorded + 5 ms ×
+     * actions recorded (for one sync step with its two actions, 15 ms). The
+     * counts are read back from agent_run_steps / agent_run_actions for the
+     * last recording iteration, so the bound follows what was actually
+     * recorded: it cannot loosen unless more records are really written,
+     * and the test fails if the recording arm recorded no step at all.
+     * The ≤ 50 ms total bound is kept as an absolute ceiling.
+     *
+     * The 1% end-to-end budget of 062 SC-007 is designed for production
+     * response times where LLM calls dominate (seconds). In the test
+     * environment with mocked instant calls the base time is a few ms, so
+     * the absolute bounds are the meaningful metric here.
      *
      * FR-015.
      */
@@ -304,12 +316,15 @@ class RunTraceSafetyJourneyTest extends AssembledSystemTestCase
         // ---- Compute overhead ----
         $overheadMs = ($recordingMedian - $controlMedian) * 1000;
 
-        // SC-007: added per-step time ≤ 5 ms (single step in this test)
+        // 062 SC-007 (≤ 5 ms per step) + 068 SC-007 (< 5 ms per action),
+        // for the steps and actions actually recorded.
+        [$stepCount, $actionCount, $budgetMs] = $this->recordedBudget();
         $this->assertLessThanOrEqual(
-            5.0,
+            $budgetMs,
             $overheadMs,
-            "SC-007 sync: added per-step time {$overheadMs}ms exceeds 5ms budget "
-                . "(control median: " . round($controlMedian * 1000, 2) . "ms, "
+            "SC-007 sync: added time {$overheadMs}ms exceeds {$budgetMs}ms budget "
+                . "(5ms × {$stepCount} recorded steps + 5ms × {$actionCount} recorded actions; "
+                . "control median: " . round($controlMedian * 1000, 2) . "ms, "
                 . "recording median: " . round($recordingMedian * 1000, 2) . 'ms)'
         );
 
@@ -399,12 +414,15 @@ class RunTraceSafetyJourneyTest extends AssembledSystemTestCase
         // ---- Compute overhead ----
         $overheadMs = ($recordingMedian - $controlMedian) * 1000;
 
-        // SC-007: added per-step time ≤ 5 ms (single step in this test)
+        // 062 SC-007 (≤ 5 ms per step) + 068 SC-007 (< 5 ms per action),
+        // for the steps and actions actually recorded.
+        [$stepCount, $actionCount, $budgetMs] = $this->recordedBudget();
         $this->assertLessThanOrEqual(
-            5.0,
+            $budgetMs,
             $overheadMs,
-            "SC-007 stream: added per-step time {$overheadMs}ms exceeds 5ms budget "
-                . "(control median: " . round($controlMedian * 1000, 2) . "ms, "
+            "SC-007 stream: added time {$overheadMs}ms exceeds {$budgetMs}ms budget "
+                . "(5ms × {$stepCount} recorded steps + 5ms × {$actionCount} recorded actions; "
+                . "control median: " . round($controlMedian * 1000, 2) . "ms, "
                 . "recording median: " . round($recordingMedian * 1000, 2) . 'ms)'
         );
 
@@ -536,6 +554,29 @@ class RunTraceSafetyJourneyTest extends AssembledSystemTestCase
                 DB::table($table)->delete();
             }
         }
+    }
+
+    /**
+     * The overhead budget for the last recording iteration: 5 ms per step
+     * recorded (062 SC-007) plus 5 ms per action recorded in those steps
+     * (068 SC-007). cleanTraceTables() empties agent_runs and agent_run_steps
+     * before each iteration, so what is left is exactly the last iteration's
+     * record. agent_run_actions is not emptied, so actions are counted by
+     * those runs' ids. Returns [stepCount, actionCount, budgetMs].
+     *
+     * @return array{0: int, 1: int, 2: float}
+     */
+    protected function recordedBudget(): array
+    {
+        $runIds = DB::table('agent_runs')->pluck('id');
+        $this->assertNotEmpty($runIds, 'The recording arm must have recorded a run');
+
+        $stepCount = DB::table('agent_run_steps')->whereIn('run_id', $runIds)->count();
+        $this->assertGreaterThan(0, $stepCount, 'The recording arm must have recorded a step');
+
+        $actionCount = DB::table('agent_run_actions')->whereIn('run_id', $runIds)->count();
+
+        return [$stepCount, $actionCount, $stepCount * 5.0 + $actionCount * 5.0];
     }
 
     /**
