@@ -4,6 +4,7 @@ namespace ClarionApp\LlmClient\Services;
 
 use ClarionApp\Backend\Models\User;
 use ClarionApp\LlmClient\Contracts\OneShotModelRequests;
+use ClarionApp\LlmClient\Exceptions\BudgetExceededException;
 use ClarionApp\LlmClient\Exceptions\OneShotRequestFailed;
 use ClarionApp\LlmClient\Models\Server;
 use ClarionApp\LlmClient\Providers\ProviderRegistry;
@@ -101,6 +102,10 @@ final class OneShotModelRequestService implements OneShotModelRequests
             );
 
             return OneShotResult::answered($text, $usageRecordId);
+        } catch (BudgetExceededException $e) {
+            // The ceiling's refusal note is the stopped run the admission
+            // already wrote; nothing of this request's own is added.
+            return $this->fail($request, OneShotFailureKind::SpendingLimit, OneShotFailures::spendingLimit(), null, $e::class);
         } catch (OneShotRequestFailed $e) {
             return $this->fail($request, $e->kind, $e->getMessage(), $e->status, $e->exceptionClass);
         } catch (Throwable $e) {
