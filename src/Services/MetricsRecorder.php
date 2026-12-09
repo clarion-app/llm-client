@@ -12,6 +12,7 @@ use ClarionApp\LlmClient\Models\DegradationEvent;
 use ClarionApp\LlmClient\Models\DegradationSummary;
 use ClarionApp\LlmClient\Models\ModelPrice;
 use ClarionApp\LlmClient\Models\ReductionStep;
+use ClarionApp\LlmClient\Models\Server;
 use ClarionApp\LlmClient\Models\SpendingCeiling;
 use ClarionApp\LlmClient\Models\ToolReliabilitySummary;
 use ClarionApp\LlmClient\Services\Concerns\RetriesConcurrencyAborts;
@@ -67,146 +68,32 @@ class MetricsRecorder
                 // bucket can never drift from one another (data-model.md §2).
                 $now = now();
 
-                $hasProviderUsage = !empty($providerUsage);
-
-                if ($hasProviderUsage) {
-                    $inputTokens = (int) ($providerUsage['prompt_tokens'] ?? 0);
-                    $outputTokens = (int) ($providerUsage['completion_tokens'] ?? 0);
-                    $totalTokens = (int) ($providerUsage['total_tokens'] ?? ($inputTokens + $outputTokens));
-                    $inputEstimated = false;
-                    $outputEstimated = false;
-
-                    // Handle partial provider data: estimate missing fields
-                    if ($inputTokens === 0 && strlen($inputText) > 0) {
-                        $inputTokens = $this->estimator->estimateInput($inputText);
-                        $inputEstimated = true;
-                    }
-                    if ($outputTokens === 0 && strlen($outputText) > 0) {
-                        $outputTokens = $this->estimator->estimateOutput($outputText);
-                        $outputEstimated = true;
-                    }
-                } else {
-                    // Full estimation fallback
-                    $estimates = $this->estimator->estimate($inputText, $outputText);
-                    $inputTokens = $estimates['input_tokens'];
-                    $outputTokens = $estimates['output_tokens'];
-                    $totalTokens = $estimates['total_tokens'];
-                    $inputEstimated = true;
-                    $outputEstimated = true;
-                }
-
-                // Recalculate total if partial estimation was used
-                if ($inputEstimated !== $outputEstimated || (!$inputEstimated && !$outputEstimated)) {
-                    // Only recalculate if we didn't get a provider total
-                    if (empty($providerUsage['total_tokens'])) {
-                        $totalTokens = $inputTokens + $outputTokens;
-                    }
-                }
-
-                // research.md D9/D9a/D9b: reused-input extraction and clamping.
-                // Gated on having real provider usage and an unestimated input
-                // figure — reuse is never reported against a fabricated total
-                // (D9a). Isolated in its own inner try/catch (D9b) so a
-                // failure specific to these new fields can never suppress the
-                // rest of the record's existing token counts.
-                $reusedInputTokens = null;
-                $reusedInputEstimated = false;
-                $reusedInputAdjusted = false;
-
-                if ($hasProviderUsage && !$inputEstimated) {
-                    try {
-                        $reusedRaw = $this->extractReusedInputTokens($providerUsage);
-
-                        if ($reusedRaw !== null) {
-                            if ($reusedRaw > $inputTokens || $reusedRaw < 0) {
-                                $reusedInputTokens = max(0, min($reusedRaw, $inputTokens));
-                                $reusedInputAdjusted = true;
-                            } else {
-                                $reusedInputTokens = $reusedRaw;
-                            }
-                        }
-                    } catch (\Throwable $e) {
-                        Log::warning('MetricsRecorder: failed to extract reused input tokens', [
-                            'conversation_id' => $conversationId,
-                            'user_id' => $userId,
-                            'error' => $e->getMessage(),
-                        ]);
-                        $reusedInputTokens = null;
-                        $reusedInputEstimated = false;
-                        $reusedInputAdjusted = false;
-                    }
-                }
-
-                // Cost computation (research.md D1/D2/D3, data-model.md §2):
-                // resolve the effective price once, at write time, and compute
-                // each component cost via bcmath only (never a float). Isolated
-                // in its own inner try/catch, matching the reused-input-tokens
-                // block above, so a costing-specific failure can never suppress
-                // the rest of the record's existing token counts.
-                $modelPriceId = null;
-                $reusedInputCost = null;
-                $freshInputCost = null;
-                $outputCost = null;
-                $totalCost = null;
-                $costUnpriced = true;
-                $costEstimated = false;
-
-                try {
-                    $price = ModelPrice::currentFor($providerType, $model, $now);
-
-                    if ($price !== null) {
-                        // research.md D3: an unknown reuse split is costed as
-                        // if the reused portion were 0 (entire input fresh) —
-                        // never understates spend, since fresh_input_rate is
-                        // always >= reused_input_rate in real pricing.
-                        $reusedForCosting = $reusedInputTokens ?? 0;
-                        $freshForCosting = $inputTokens - $reusedForCosting;
-
-                        // $price->reused_input_rate/fresh_input_rate/output_rate are
-                        // decimal(14,8) columns guaranteed to come back in plain
-                        // decimal notation at their own scale by ModelPrice's
-                        // PlainDecimalCast (see that cast's docblock for why an
-                        // uncast read of a small configured rate could otherwise
-                        // reach bcmul() — which, unlike Decimal::round(), has no
-                        // tolerance of its own for scientific notation — as a
-                        // malformed string under SQLite's NUMERIC storage affinity).
-                        $reusedInputCost = Decimal::round(
-                            bcdiv(bcmul((string) $reusedForCosting, (string) $price->reused_input_rate, 20), '1000000', 20),
-                            10
-                        );
-                        $freshInputCost = Decimal::round(
-                            bcdiv(bcmul((string) $freshForCosting, (string) $price->fresh_input_rate, 20), '1000000', 20),
-                            10
-                        );
-                        $outputCost = Decimal::round(
-                            bcdiv(bcmul((string) $outputTokens, (string) $price->output_rate, 20), '1000000', 20),
-                            10
-                        );
-                        $totalCost = bcadd(bcadd($reusedInputCost, $freshInputCost, 10), $outputCost, 10);
-
-                        $modelPriceId = $price->id;
-                        $costUnpriced = false;
-                        $costEstimated = $inputEstimated || $outputEstimated || $reusedInputEstimated;
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning('MetricsRecorder: failed to compute cost', [
-                        'conversation_id' => $conversationId,
-                        'user_id' => $userId,
-                        'error' => $e->getMessage(),
-                    ]);
-                    $modelPriceId = null;
-                    $reusedInputCost = null;
-                    $freshInputCost = null;
-                    $outputCost = null;
-                    $totalCost = null;
-                    $costUnpriced = true;
-                    $costEstimated = false;
-                }
-
-                // A genuinely zero-priced request (all rates configured as 0)
-                // stores a real "0.0000000000" total_cost and must stay
-                // visibly distinct from an unpriced request (FR-013/SC-005).
-                $isZeroPricedCost = !$costUnpriced && bccomp($totalCost, '0', 10) === 0;
+                [
+                    'input_tokens' => $inputTokens,
+                    'output_tokens' => $outputTokens,
+                    'total_tokens' => $totalTokens,
+                    'input_estimated' => $inputEstimated,
+                    'output_estimated' => $outputEstimated,
+                    'reused_input_tokens' => $reusedInputTokens,
+                    'reused_input_estimated' => $reusedInputEstimated,
+                    'reused_input_adjusted' => $reusedInputAdjusted,
+                    'model_price_id' => $modelPriceId,
+                    'reused_input_cost' => $reusedInputCost,
+                    'fresh_input_cost' => $freshInputCost,
+                    'output_cost' => $outputCost,
+                    'total_cost' => $totalCost,
+                    'cost_unpriced' => $costUnpriced,
+                    'cost_estimated' => $costEstimated,
+                    'is_zero_priced_cost' => $isZeroPricedCost,
+                ] = $this->computeUsageFigures(
+                    $providerUsage,
+                    $inputText,
+                    $outputText,
+                    $model,
+                    $providerType,
+                    $now,
+                    ['conversation_id' => $conversationId, 'user_id' => $userId],
+                );
 
                 // Create usage record
                 UsageRecord::create([
@@ -381,6 +268,325 @@ class MetricsRecorder
                 'error' => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * Record the usage of one model call made for a calling app's source
+     * rather than for a conversation, and return the record's id.
+     *
+     * The record and the user's usage and cost summary rows are written in
+     * one transaction; no conversation or agent row is touched. Nothing is
+     * reconciled against a held reservation: this call took none, and the
+     * one the scoped gate remembers for the user belongs to other work.
+     *
+     * Returns null, with everything rolled back, when the source is empty or
+     * the write fails. The warning logged then names the call without any of
+     * its text, the server's address or the failure's own message.
+     *
+     * @param string|null $runId the call's own run, or null; never taken from Context
+     */
+    public function recordSourceUsage(
+        string $userId,
+        string $source,
+        Server $server,
+        string $model,
+        ?string $runId,
+        array $providerUsage,
+        string $inputText,
+        string $outputText,
+    ): ?string {
+        if ($source === '') {
+            return null;
+        }
+
+        $recordedSource = mb_substr($source, 0, 64);
+        $recordedModel = mb_substr($model, 0, 128);
+        $providerType = mb_substr((string) $server->provider_type->value, 0, 32);
+        $recordId = (string) Str::uuid();
+
+        try {
+            $this->transactionWithConcurrencyRetries(function () use ($userId, $recordedSource, $recordedModel, $providerType, $server, $runId, $providerUsage, $inputText, $outputText, $recordId) {
+                $now = now();
+
+                $figures = $this->computeUsageFigures(
+                    $providerUsage,
+                    $inputText,
+                    $outputText,
+                    $recordedModel,
+                    $providerType,
+                    $now,
+                    ['source' => $recordedSource, 'user_id' => $userId],
+                );
+
+                $record = new UsageRecord([
+                    'conversation_id' => null,
+                    'source' => $recordedSource,
+                    'user_id' => $userId,
+                    'attempt_group_id' => (string) Str::uuid(),
+                    'task_budget_id' => null,
+                    'agent_id' => null,
+                    'server_id' => (string) $server->id,
+                    'server_name' => mb_substr((string) $server->name, 0, 255),
+                    'input_tokens' => $figures['input_tokens'],
+                    'output_tokens' => $figures['output_tokens'],
+                    'total_tokens' => $figures['total_tokens'],
+                    'input_estimated' => $figures['input_estimated'],
+                    'output_estimated' => $figures['output_estimated'],
+                    'model' => $recordedModel,
+                    'provider_type' => $providerType,
+                    'co_member_tags' => null,
+                    'reused_input_tokens' => $figures['reused_input_tokens'],
+                    'reused_input_estimated' => $figures['reused_input_estimated'],
+                    'reused_input_adjusted' => $figures['reused_input_adjusted'],
+                    'created_at' => $now,
+                    'model_price_id' => $figures['model_price_id'],
+                    'reused_input_cost' => $figures['reused_input_cost'],
+                    'fresh_input_cost' => $figures['fresh_input_cost'],
+                    'output_cost' => $figures['output_cost'],
+                    'total_cost' => $figures['total_cost'],
+                    'cost_unpriced' => $figures['cost_unpriced'],
+                    'cost_estimated' => $figures['cost_estimated'],
+                ]);
+                $record->id = $recordId;
+                $record->run_id = $runId;
+                $record->save();
+
+                $estimatedInput = $figures['input_estimated'] ? $figures['input_tokens'] : 0;
+                $estimatedOutput = $figures['output_estimated'] ? $figures['output_tokens'] : 0;
+
+                $this->upsertSummary(
+                    UsageSummary::ENTITY_USER,
+                    $userId,
+                    $figures['input_tokens'],
+                    $figures['output_tokens'],
+                    $figures['total_tokens'],
+                    $estimatedInput,
+                    $estimatedOutput,
+                    $estimatedInput + $estimatedOutput,
+                );
+
+                $this->upsertCostSummary(
+                    CostSummary::ENTITY_USER,
+                    $userId,
+                    $userId,
+                    $now->toDateString(),
+                    $figures['total_cost'] ?? '0.0000000000',
+                    $figures['cost_unpriced'],
+                    $figures['is_zero_priced_cost'],
+                    $figures['cost_estimated'],
+                    $figures['total_tokens'],
+                );
+            });
+        } catch (\Throwable $e) {
+            Log::warning('MetricsRecorder: failed to record source usage', [
+                'exception' => $e::class,
+                'user_id' => $userId,
+                'source' => $recordedSource,
+                'server_id' => (string) $server->id,
+                'model' => $recordedModel,
+                'prompt_tokens' => $this->reportedTokenFigure($providerUsage, 'prompt_tokens'),
+                'completion_tokens' => $this->reportedTokenFigure($providerUsage, 'completion_tokens'),
+                'total_tokens' => $this->reportedTokenFigure($providerUsage, 'total_tokens'),
+            ]);
+
+            return null;
+        }
+
+        try {
+            app(BudgetThresholdNotifier::class)->notify($userId);
+        } catch (\Throwable $e) {
+            Log::warning('MetricsRecorder: failed to evaluate spending thresholds', [
+                'source' => $recordedSource,
+                'user_id' => $userId,
+                'exception' => $e::class,
+            ]);
+        }
+
+        return $recordId;
+    }
+
+    private function reportedTokenFigure(array $providerUsage, string $key): ?int
+    {
+        $value = $providerUsage[$key] ?? null;
+
+        return is_numeric($value) ? (int) $value : null;
+    }
+
+    /**
+     * The token figures, their estimate flags, the reused-input split and the
+     * priced cost of one model call, shared by every usage-record writer so
+     * that a call is counted and priced the same way whatever it belongs to.
+     *
+     * @param array<string, mixed> $logContext identifies the call in the
+     *        warnings logged when the reuse split or the cost cannot be computed
+     * @return array<string, mixed>
+     */
+    private function computeUsageFigures(
+        array $providerUsage,
+        string $inputText,
+        string $outputText,
+        ?string $model,
+        ?string $providerType,
+        \DateTimeInterface $now,
+        array $logContext,
+    ): array {
+        $hasProviderUsage = !empty($providerUsage);
+
+        if ($hasProviderUsage) {
+            $inputTokens = (int) ($providerUsage['prompt_tokens'] ?? 0);
+            $outputTokens = (int) ($providerUsage['completion_tokens'] ?? 0);
+            $totalTokens = (int) ($providerUsage['total_tokens'] ?? ($inputTokens + $outputTokens));
+            $inputEstimated = false;
+            $outputEstimated = false;
+
+            // Handle partial provider data: estimate missing fields
+            if ($inputTokens === 0 && strlen($inputText) > 0) {
+                $inputTokens = $this->estimator->estimateInput($inputText);
+                $inputEstimated = true;
+            }
+            if ($outputTokens === 0 && strlen($outputText) > 0) {
+                $outputTokens = $this->estimator->estimateOutput($outputText);
+                $outputEstimated = true;
+            }
+        } else {
+            // Full estimation fallback
+            $estimates = $this->estimator->estimate($inputText, $outputText);
+            $inputTokens = $estimates['input_tokens'];
+            $outputTokens = $estimates['output_tokens'];
+            $totalTokens = $estimates['total_tokens'];
+            $inputEstimated = true;
+            $outputEstimated = true;
+        }
+
+        // Recalculate total if partial estimation was used
+        if ($inputEstimated !== $outputEstimated || (!$inputEstimated && !$outputEstimated)) {
+            // Only recalculate if we didn't get a provider total
+            if (empty($providerUsage['total_tokens'])) {
+                $totalTokens = $inputTokens + $outputTokens;
+            }
+        }
+
+        // research.md D9/D9a/D9b: reused-input extraction and clamping.
+        // Gated on having real provider usage and an unestimated input
+        // figure — reuse is never reported against a fabricated total
+        // (D9a). Isolated in its own inner try/catch (D9b) so a
+        // failure specific to these new fields can never suppress the
+        // rest of the record's existing token counts.
+        $reusedInputTokens = null;
+        $reusedInputEstimated = false;
+        $reusedInputAdjusted = false;
+
+        if ($hasProviderUsage && !$inputEstimated) {
+            try {
+                $reusedRaw = $this->extractReusedInputTokens($providerUsage);
+
+                if ($reusedRaw !== null) {
+                    if ($reusedRaw > $inputTokens || $reusedRaw < 0) {
+                        $reusedInputTokens = max(0, min($reusedRaw, $inputTokens));
+                        $reusedInputAdjusted = true;
+                    } else {
+                        $reusedInputTokens = $reusedRaw;
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('MetricsRecorder: failed to extract reused input tokens', [
+                    ...$logContext,
+                    'error' => $e->getMessage(),
+                ]);
+                $reusedInputTokens = null;
+                $reusedInputEstimated = false;
+                $reusedInputAdjusted = false;
+            }
+        }
+
+        // Cost computation (research.md D1/D2/D3, data-model.md §2):
+        // resolve the effective price once, at write time, and compute
+        // each component cost via bcmath only (never a float). Isolated
+        // in its own inner try/catch, matching the reused-input-tokens
+        // block above, so a costing-specific failure can never suppress
+        // the rest of the record's existing token counts.
+        $modelPriceId = null;
+        $reusedInputCost = null;
+        $freshInputCost = null;
+        $outputCost = null;
+        $totalCost = null;
+        $costUnpriced = true;
+        $costEstimated = false;
+
+        try {
+            $price = ModelPrice::currentFor($providerType, $model, $now);
+
+            if ($price !== null) {
+                // research.md D3: an unknown reuse split is costed as
+                // if the reused portion were 0 (entire input fresh) —
+                // never understates spend, since fresh_input_rate is
+                // always >= reused_input_rate in real pricing.
+                $reusedForCosting = $reusedInputTokens ?? 0;
+                $freshForCosting = $inputTokens - $reusedForCosting;
+
+                // $price->reused_input_rate/fresh_input_rate/output_rate are
+                // decimal(14,8) columns guaranteed to come back in plain
+                // decimal notation at their own scale by ModelPrice's
+                // PlainDecimalCast (see that cast's docblock for why an
+                // uncast read of a small configured rate could otherwise
+                // reach bcmul() — which, unlike Decimal::round(), has no
+                // tolerance of its own for scientific notation — as a
+                // malformed string under SQLite's NUMERIC storage affinity).
+                $reusedInputCost = Decimal::round(
+                    bcdiv(bcmul((string) $reusedForCosting, (string) $price->reused_input_rate, 20), '1000000', 20),
+                    10
+                );
+                $freshInputCost = Decimal::round(
+                    bcdiv(bcmul((string) $freshForCosting, (string) $price->fresh_input_rate, 20), '1000000', 20),
+                    10
+                );
+                $outputCost = Decimal::round(
+                    bcdiv(bcmul((string) $outputTokens, (string) $price->output_rate, 20), '1000000', 20),
+                    10
+                );
+                $totalCost = bcadd(bcadd($reusedInputCost, $freshInputCost, 10), $outputCost, 10);
+
+                $modelPriceId = $price->id;
+                $costUnpriced = false;
+                $costEstimated = $inputEstimated || $outputEstimated || $reusedInputEstimated;
+            }
+        } catch (\Throwable $e) {
+            Log::warning('MetricsRecorder: failed to compute cost', [
+                ...$logContext,
+                'error' => $e->getMessage(),
+            ]);
+            $modelPriceId = null;
+            $reusedInputCost = null;
+            $freshInputCost = null;
+            $outputCost = null;
+            $totalCost = null;
+            $costUnpriced = true;
+            $costEstimated = false;
+        }
+
+        // A genuinely zero-priced request (all rates configured as 0)
+        // stores a real "0.0000000000" total_cost and must stay
+        // visibly distinct from an unpriced request (FR-013/SC-005).
+        $isZeroPricedCost = !$costUnpriced && bccomp($totalCost, '0', 10) === 0;
+
+        return [
+            'input_tokens' => $inputTokens,
+            'output_tokens' => $outputTokens,
+            'total_tokens' => $totalTokens,
+            'input_estimated' => $inputEstimated,
+            'output_estimated' => $outputEstimated,
+            'reused_input_tokens' => $reusedInputTokens,
+            'reused_input_estimated' => $reusedInputEstimated,
+            'reused_input_adjusted' => $reusedInputAdjusted,
+            'model_price_id' => $modelPriceId,
+            'reused_input_cost' => $reusedInputCost,
+            'fresh_input_cost' => $freshInputCost,
+            'output_cost' => $outputCost,
+            'total_cost' => $totalCost,
+            'cost_unpriced' => $costUnpriced,
+            'cost_estimated' => $costEstimated,
+            'is_zero_priced_cost' => $isZeroPricedCost,
+        ];
     }
 
     /**
