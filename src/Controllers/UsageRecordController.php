@@ -34,6 +34,11 @@ class UsageRecordController extends Controller
             'currency' => config('llm-client.cost.currency'),
             'id' => $record->id,
             'conversation_id' => $record->conversation_id,
+            // Set only on records written for another package's one-shot
+            // request (conversation_id is then null); null on conversation work.
+            'source' => $record->source,
+            'server_id' => $record->server_id,
+            'server_name' => $record->server_name,
             'user_id' => $record->user_id,
             'agent_id' => $record->agent_id,
             'model' => $record->model,
