@@ -49,6 +49,9 @@ class UsageRecord extends Model
         'cost_unpriced',
         'cost_estimated',
         'task_budget_id',
+        'source',
+        'server_id',
+        'server_name',
     ];
 
     protected $casts = [
@@ -83,7 +86,13 @@ class UsageRecord extends Model
             }
         });
 
+        // A record with a source belongs to a one-shot request, not to the
+        // run or task left in Context by whatever dispatched the work; its
+        // run_id and task_budget_id are kept exactly as given.
         static::creating(function ($model) {
+            if ($model->source !== null) {
+                return;
+            }
             if ($model->run_id === null) {
                 $model->run_id = Context::get('run_id');
             }
@@ -92,6 +101,9 @@ class UsageRecord extends Model
         // Attribute the usage to the task in progress, which every loop
         // entry carries in Context; an explicit value is never overwritten.
         static::creating(function ($model) {
+            if ($model->source !== null) {
+                return;
+            }
             if ($model->task_budget_id === null) {
                 $model->task_budget_id = Context::get('task_budget_id');
             }

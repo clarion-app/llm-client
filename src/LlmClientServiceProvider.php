@@ -393,6 +393,12 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
             \ClarionApp\LlmClient\Services\InteractiveAnswerService::class,
         );
 
+        // One single-turn model request for another package; stateless.
+        $this->app->bind(
+            \ClarionApp\LlmClient\Contracts\OneShotModelRequests::class,
+            \ClarionApp\LlmClient\Services\OneShotModelRequestService::class,
+        );
+
         $this->app->singleton(ToolFormatter::class, function ($app) {
             return new ToolFormatter();
         });

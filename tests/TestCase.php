@@ -380,7 +380,7 @@ abstract class TestCase extends BaseTestCase
         if (!Schema::hasTable('usage_records')) {
             Schema::create('usage_records', function (Blueprint $table) {
                 $table->uuid('id')->primary();
-                $table->uuid('conversation_id');
+                $table->uuid('conversation_id')->nullable();
                 $table->uuid('user_id');
                 $table->uuid('attempt_group_id');
                 $table->string('agent_id', 255)->nullable();
@@ -405,6 +405,9 @@ abstract class TestCase extends BaseTestCase
                 $table->boolean('cost_estimated')->default(false);
                 $table->timestamp('created_at')->useCurrent();
                 $table->uuid('task_budget_id')->nullable();
+                $table->string('source', 64)->nullable();
+                $table->uuid('server_id')->nullable();
+                $table->string('server_name', 255)->nullable();
 
                 $table->index('conversation_id');
                 $table->index('user_id');
