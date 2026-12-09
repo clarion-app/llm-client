@@ -16,6 +16,8 @@ final class OneShotRequestFailed extends \RuntimeException
     public function __construct(
         public readonly OneShotFailureKind $kind,
         string $sentence,
+        public readonly ?int $status = null,
+        public readonly ?string $exceptionClass = null,
     ) {
         parent::__construct($sentence);
     }

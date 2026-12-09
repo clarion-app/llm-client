@@ -4,7 +4,11 @@ namespace ClarionApp\LlmClient\Services;
 
 use ClarionApp\LlmClient\ValueObjects\OneShotFailureKind;
 use ClarionApp\LlmClient\ValueObjects\OneShotResult;
+use GuzzleHttp\Exception\ConnectException;
+use JsonException;
 use Throwable;
+use TypeError;
+use ValueError;
 
 /**
  * Fixed failure sentences for one-shot model requests, and the
@@ -77,8 +81,47 @@ final class OneShotFailures
         return 'The model request could not be completed.';
     }
 
+    /**
+     * Classify a failure thrown by the provider call. Only the exception
+     * types, cURL's error number and the integer HTTP status are read: no
+     * message text from the server, Guzzle or PHP reaches the sentence.
+     */
     public static function fromThrowable(Throwable $e): OneShotResult
     {
-        return OneShotResult::failed(OneShotFailureKind::Failed, '');
+        if (self::isTimeout($e)) {
+            return OneShotResult::failed(OneShotFailureKind::TimedOut, self::timedOut());
+        }
+
+        if (RetryEligibility::hasTransportFailure($e)) {
+            return OneShotResult::failed(OneShotFailureKind::Unreachable, self::unreachable());
+        }
+
+        $status = RetryEligibility::providerStatus($e);
+        if ($status !== null) {
+            return OneShotResult::failed(OneShotFailureKind::ServerError, self::serverError($status));
+        }
+
+        foreach ([TypeError::class, JsonException::class, ValueError::class] as $parseFailure) {
+            if (RetryEligibility::chainHas($e, $parseFailure)) {
+                return OneShotResult::failed(OneShotFailureKind::UnusableAnswer, self::unusableAnswer());
+            }
+        }
+
+        return OneShotResult::failed(OneShotFailureKind::Failed, self::failed());
+    }
+
+    /** cURL's operation-timed-out error (28) anywhere in the chain; the rule the retry ladder uses. */
+    private static function isTimeout(Throwable $e): bool
+    {
+        for ($current = $e; $current !== null; $current = $current->getPrevious()) {
+            if ($current instanceof ConnectException && ($current->getHandlerContext()['errno'] ?? null) === 28) {
+                return true;
+            }
+            if (str_contains($current->getMessage(), 'cURL error 28')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
