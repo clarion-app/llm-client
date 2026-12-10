@@ -1061,10 +1061,11 @@ class AgentLoopStreamHandler extends HandleHttpStreamResponse
         // iteration's step is opened by dispatchStreamRequest().
         $this->closeCurrentStep(\ClarionApp\LlmClient\ValueObjects\RunEndState::Completed);
 
-        // If all tool calls were successful execute_operation calls,
-        // finish the conversation — no need for a summary response from the LLM.
+        // If all tool calls were successful execute_operation calls that
+        // changed something, finish the conversation — no need for a summary
+        // response from the LLM. A read goes on to the next iteration.
         $agentLoopService = app(AgentLoopService::class);
-        if ($agentLoopService->allExecuteOperationsSucceeded($this->toolCalls, $toolResults)) {
+        if ($agentLoopService->allExecuteOperationsSucceeded($this->toolCalls, $toolResults, $conversation->id)) {
             // The response ends here, so the run ends here too — matching the
             // synchronous path's equivalent exit (FR-005, FR-008).
             $this->closeRun(
@@ -1571,9 +1572,10 @@ class AgentLoopStreamHandler extends HandleHttpStreamResponse
         // iteration's step is opened by dispatchStreamRequest().
         $this->closeCurrentStep(\ClarionApp\LlmClient\ValueObjects\RunEndState::Completed);
 
-        // If all tool calls were successful execute_operation calls, finish
-        // the conversation — no need for a summary response from the LLM.
-        if ($agentLoopService->allExecuteOperationsSucceeded($this->toolCalls, $toolResults)) {
+        // If all tool calls were successful execute_operation calls that
+        // changed something, finish the conversation — no need for a summary
+        // response from the LLM. A read goes on to the next iteration.
+        if ($agentLoopService->allExecuteOperationsSucceeded($this->toolCalls, $toolResults, $conversation->id)) {
             // The response ends here, so the run ends here too — matching the
             // synchronous path's equivalent exit.
             $this->closeRun(

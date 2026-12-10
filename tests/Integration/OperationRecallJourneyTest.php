@@ -122,18 +122,21 @@ class OperationRecallJourneyTest extends MultiTurnTestCase
         $script = ConversationScript::make()
             ->turn(
                 'List my contacts please.',
+                // listContacts is a read: the model is asked again with
+                // the result and answers in words.
                 fn ($r) => $r->toolRequest('execute_operation', [
                     'operationId' => 'listContacts',
                     'parameters' => [],
-                ]),
+                ])->finalAnswer('You have two contacts: Alice and Bob.'),
             )
             ->turn('Tell me a fun fact about migrations.', fn ($r) => $r->finalAnswer('Fact one.'))
             ->turn('Tell me another fun fact.', fn ($r) => $r->finalAnswer('Fact two.'))
             ->turn('And one more, please.', fn ($r) => $r->finalAnswer('Fact three.'))
             ->turn(
                 'Can you list my contacts again?',
-                // No ordered step queued — served reactively by the rules below.
-                fn ($r) => null,
+                // The fresh ask is served reactively by the rules below; this
+                // ordered step answers the request that follows the read.
+                fn ($r) => $r->finalAnswer('Still Alice and Bob.'),
             )
             ->rule(
                 RequestLane::AgentTurn,
@@ -141,7 +144,8 @@ class OperationRecallJourneyTest extends MultiTurnTestCase
                     'operationId' => 'listContacts',
                     'parameters' => [],
                 ]),
-                predicate: fn (CapturedPayload $p, int $t) => $this->lastUserMessageIs($p, 'Can you list my contacts again?')
+                predicate: fn (CapturedPayload $p, int $t) => $this->lastMessageRole($p) === 'user'
+                    && $this->lastUserMessageIs($p, 'Can you list my contacts again?')
                     && $this->operationKnown($p),
                 label: 'known-operation-present',
             )
@@ -199,10 +203,12 @@ class OperationRecallJourneyTest extends MultiTurnTestCase
         $script = ConversationScript::make()
             ->turn(
                 'List my contacts please.',
+                // listContacts is a read: the model is asked again with
+                // the result and answers in words.
                 fn ($r) => $r->toolRequest('execute_operation', [
                     'operationId' => 'listContacts',
                     'parameters' => [],
-                ]),
+                ])->finalAnswer('You have two contacts: Alice and Bob.'),
             )
             ->turn('Tell me a fun fact.', fn ($r) => $r->finalAnswer('Fact one.'))
             ->turn(
@@ -216,7 +222,8 @@ class OperationRecallJourneyTest extends MultiTurnTestCase
             ->turn('Tell me another fun fact.', fn ($r) => $r->finalAnswer('Fact three.'))
             ->turn(
                 'Can you list my contacts again?',
-                fn ($r) => null,
+                // Answers the request that follows the rule-served read.
+                fn ($r) => $r->finalAnswer('Still Alice and Bob.'),
             )
             ->rule(
                 RequestLane::AgentTurn,
@@ -231,7 +238,8 @@ class OperationRecallJourneyTest extends MultiTurnTestCase
                     'operationId' => 'listContacts',
                     'parameters' => [],
                 ]),
-                predicate: fn (CapturedPayload $p, int $t) => $this->lastUserMessageIs($p, 'Can you list my contacts again?')
+                predicate: fn (CapturedPayload $p, int $t) => $this->lastMessageRole($p) === 'user'
+                    && $this->lastUserMessageIs($p, 'Can you list my contacts again?')
                     && $this->operationKnown($p),
                 label: 'known-operation-present',
             )
@@ -295,6 +303,8 @@ class OperationRecallJourneyTest extends MultiTurnTestCase
         $script = ConversationScript::make()
             ->turn(
                 'List my contacts please.',
+                // listContacts is a read: the request that follows it is
+                // answered by the 'read-answered' rule below.
                 fn ($r) => $r->toolRequest('execute_operation', [
                     'operationId' => 'listContacts',
                     'parameters' => [],
@@ -310,8 +320,16 @@ class OperationRecallJourneyTest extends MultiTurnTestCase
                     'operationId' => 'listContacts',
                     'parameters' => [],
                 ]),
-                predicate: fn (CapturedPayload $p, int $t) => $this->operationKnown($p),
+                predicate: fn (CapturedPayload $p, int $t) => $this->lastMessageRole($p) === 'user'
+                    && $this->operationKnown($p),
                 label: 'known-operation-present',
+            )
+            ->rule(
+                // The request that follows a read: the model answers in words.
+                RequestLane::AgentTurn,
+                fn () => Responses::finalAnswer('You have two contacts: Alice and Bob.'),
+                predicate: fn (CapturedPayload $p, int $t) => $this->lastMessageRole($p) === 'tool',
+                label: 'read-answered',
             )
             ->rule(
                 RequestLane::Condensation,
@@ -450,10 +468,12 @@ class OperationRecallJourneyTest extends MultiTurnTestCase
         $script = ConversationScript::make()
             ->turn(
                 'List my contacts please.',
+                // listContacts is a read: the model is asked again with
+                // the result and answers in words.
                 fn ($r) => $r->toolRequest('execute_operation', [
                     'operationId' => 'listContacts',
                     'parameters' => [],
-                ]),
+                ])->finalAnswer('You have two contacts: Alice and Bob.'),
             )
             ->turn(
                 // Between the two uses, the host catalogue is re-seeded:
@@ -482,10 +502,12 @@ class OperationRecallJourneyTest extends MultiTurnTestCase
             )
             ->turn(
                 'Can you list my contacts again?',
+                // listContacts is a read: the model is asked again with
+                // the result and answers in words.
                 fn ($r) => $r->toolRequest('execute_operation', [
                     'operationId' => 'listContacts',
                     'parameters' => [],
-                ]),
+                ])->finalAnswer('You have two contacts: Alice and Bob.'),
             )
             ->maxTurns(3);
 
@@ -499,11 +521,17 @@ class OperationRecallJourneyTest extends MultiTurnTestCase
             );
         }
 
-        $lastMessage = Message::where('conversation_id', $fixture->conversation->id)
+        // Turn 3's read is followed by the model's answer, so the tool
+        // result sits on the newest assistant message that carries one:
+        // the second such message, turn 1's read being the first.
+        $withResults = Message::where('conversation_id', $fixture->conversation->id)
             ->where('role', 'assistant')
             ->orderByDesc('sequence_number')
-            ->first();
-        $toolResults = $lastMessage->tool_data['tool_results'] ?? [];
+            ->get()
+            ->filter(fn (Message $m) => !empty($m->tool_data['tool_results']))
+            ->values();
+        $this->assertCount(2, $withResults, 'Turns 1 and 3 should each have recorded a tool result.');
+        $toolResults = $withResults[0]->tool_data['tool_results'];
         $this->assertNotEmpty($toolResults, 'Turn 3 should have recorded a tool result.');
 
         $resultContent = json_decode($toolResults[0]['content'] ?? '{}', true);

@@ -242,6 +242,9 @@ class ResponseScript
     /** @var array<int, array<string>> Map of turn number to rule labels that fired. */
     private array $rulesFiredByTurn = [];
 
+    /** @var array<string> Every rule label that fired, in firing order. */
+    private array $rulesFiredInOrder = [];
+
     /**
      * Add a rule to be evaluated before ordered steps (S2).
      */
@@ -274,6 +277,21 @@ class ResponseScript
             $this->rulesFiredByTurn[$turn] = [];
         }
         $this->rulesFiredByTurn[$turn][] = $label;
+        $this->rulesFiredInOrder[] = $label;
+    }
+
+    /**
+     * Every rule label that has fired so far, in firing order.
+     *
+     * The turn number rules are recorded under counts model requests, not
+     * conversation turns, so a caller that wants "what fired during this
+     * conversation turn" compares this list before and after the turn.
+     *
+     * @return array<string>
+     */
+    public function allRulesFired(): array
+    {
+        return $this->rulesFiredInOrder;
     }
 
     /**
@@ -282,6 +300,7 @@ class ResponseScript
     public function resetRulesFired(): void
     {
         $this->rulesFiredByTurn = [];
+        $this->rulesFiredInOrder = [];
     }
 
     /**

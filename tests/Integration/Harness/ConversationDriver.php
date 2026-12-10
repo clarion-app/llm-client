@@ -97,6 +97,8 @@ class ConversationDriver
             // Enqueue responses for this turn on the agent_turn lane
             $this->enqueueTurnResponses($plan, $turn);
 
+            $rulesFiredBefore = count($this->script->allRulesFired());
+
             // Drive the entry point
             $result = null;
             $error = null;
@@ -122,8 +124,11 @@ class ConversationDriver
             // Determine if reduction happened this turn
             $reducedHere = $this->wasReducedThisTurn($conversation, $turn);
 
-            // Collect rules that fired this turn
-            $rulesFired = $this->script->getRulesFiredForTurn($turn);
+            // Collect rules that fired this turn. A turn can make more than
+            // one model request (a read, then the answer), so this is what
+            // fired since the turn began, not what was recorded under the
+            // turn's number.
+            $rulesFired = array_slice($this->script->allRulesFired(), $rulesFiredBefore);
 
             // Build turn record
             $record = new TurnRecord(

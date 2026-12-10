@@ -3041,8 +3041,10 @@ class AgentLoopService
                 $resumedDispositions = null;
                 $isResumedIteration = false;
 
-                // If all tool calls were successful execute_operation calls,
-                // stop the loop — no need for a summary response from the LLM.
+                // If all tool calls were successful execute_operation calls
+                // that changed something, stop the loop — no need for a
+                // summary response from the LLM. A read goes on to the next
+                // iteration (see allExecuteOperationsSucceeded()).
                 // An unattended run is excluded from this shortcut: nobody is
                 // watching it happen live, so the only place a fully-successful
                 // run's outcome can ever be stated is a report the model itself
@@ -3056,7 +3058,7 @@ class AgentLoopService
                 // delegated helper's) is excluded for the same reason: the
                 // answer is the result, and stopping here would hand its
                 // delegator an empty one.
-                if (!$unattended && !$shouldValidate && $this->allExecuteOperationsSucceeded($toolCalls, $toolResults)) {
+                if (!$unattended && !$shouldValidate && $this->allExecuteOperationsSucceeded($toolCalls, $toolResults, $conversation->id)) {
                     $agentId = $conversation->character ?? $conversation->id;
                     $conversation->update(['is_processing' => false]);
 
@@ -6727,10 +6729,17 @@ class AgentLoopService
     }
 
     /**
-     * Check if all tool calls in this turn were successful execute_operation calls.
-     * When true, the agent loop can stop without asking the LLM for a summary.
+     * Check if this turn's tool calls were all successful execute_operation
+     * calls that changed something. When true, the agent loop can stop
+     * without asking the LLM for a summary: the action is done and its
+     * result is shown as it is.
+     *
+     * A read (GET or HEAD) never qualifies. Its result is data the model
+     * asked for, either to answer the user in words or to feed the next
+     * call (a list of accounts before the transactions of one of them), so
+     * the loop has to go on.
      */
-    public function allExecuteOperationsSucceeded(array $toolCalls, array $toolResults): bool
+    public function allExecuteOperationsSucceeded(array $toolCalls, array $toolResults, ?string $conversationId = null): bool
     {
         if (empty($toolCalls) || empty($toolResults)) {
             return false;
@@ -6754,7 +6763,53 @@ class AgentLoopService
             }
         }
 
+        foreach ($toolCalls as $toolCall) {
+            if ($this->isReadOperationCall($toolCall, $conversationId)) {
+                return false;
+            }
+        }
+
         return true;
+    }
+
+    /**
+     * Whether an execute_operation call names a host API operation that only
+     * reads (GET or HEAD). The method comes from the same two places
+     * executeMetaTool() resolved it from: the conversation's operation cache,
+     * then the API documentation. An id that is not a host API operation (a
+     * capability offering, an external MCP tool) is not a read here.
+     */
+    private function isReadOperationCall(array $toolCall, ?string $conversationId): bool
+    {
+        $arguments = $toolCall['function']['arguments'] ?? null;
+        if (is_string($arguments)) {
+            $arguments = json_decode($arguments, true);
+        }
+        $operationId = is_array($arguments) ? ($arguments['operationId'] ?? null) : null;
+        if (!is_string($operationId) || $operationId === '') {
+            return false;
+        }
+
+        $method = null;
+        if ($conversationId !== null) {
+            $method = $this->operationCache->get($conversationId, $operationId)['method'] ?? null;
+        }
+
+        if ($method === null) {
+            try {
+                $details = (array) ApiManager::getOperationDetails($operationId);
+            } catch (\Throwable $e) {
+                Log::warning('AgentLoopService: could not resolve the method of an executed operation', [
+                    'operation_id' => mb_substr($operationId, 0, 255),
+                    'class' => $e::class,
+                ]);
+
+                return false;
+            }
+            $method = $details['method'] ?? null;
+        }
+
+        return is_string($method) && in_array(strtoupper($method), ['GET', 'HEAD'], true);
     }
 
     /**
