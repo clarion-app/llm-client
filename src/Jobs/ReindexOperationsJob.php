@@ -16,6 +16,20 @@ class ReindexOperationsJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    /**
+     * Column limits of operation_search_index. VARCHAR limits count
+     * characters; TEXT limits count bytes. Strict MariaDB refuses an
+     * over-long value (1406) rather than truncating it, which would fail the
+     * whole rebuild, so descriptive text is cut and an entry whose identifier
+     * or prompt does not fit is skipped.
+     */
+    private const OPERATION_ID_CHARS = 255;
+    private const PACKAGE_NAME_CHARS = 255;
+    private const SUMMARY_CHARS = 500;
+    private const METHOD_CHARS = 10;
+    private const PATH_CHARS = 1000;
+    private const TEXT_BYTES = 65535;
+
     public function handle(): void
     {
         // Truncate existing index
@@ -26,6 +40,11 @@ class ReindexOperationsJob implements ShouldQueue
 
         foreach ($packages as $packageName => $meta) {
             $packageDescription = $meta['description'] ?? '';
+
+            if (mb_strlen($packageName) > self::PACKAGE_NAME_CHARS) {
+                Log::warning('Skipping package whose name is longer than ' . self::PACKAGE_NAME_CHARS . ' characters');
+                continue;
+            }
 
             // Get short name for this package (e.g., "wizlights" from "@clarion-app/wizlights")
             $shortName = $this->getShortName($packageName);
@@ -56,6 +75,17 @@ class ReindexOperationsJob implements ShouldQueue
                 $summary = $op['summary'] ?? $opDetails['summary'] ?? '';
                 $method = strtoupper($details['method'] ?? 'GET');
                 $path = $details['path'] ?? '';
+
+                // Identifiers are never cut: a cut id or path would name an
+                // operation that does not exist.
+                if (mb_strlen($operationId) > self::OPERATION_ID_CHARS
+                    || mb_strlen($method) > self::METHOD_CHARS
+                    || mb_strlen($path) > self::PATH_CHARS) {
+                    Log::warning('Skipping operation whose id, method or path does not fit the search index', [
+                        'operation_id' => mb_substr($operationId, 0, self::OPERATION_ID_CHARS),
+                    ]);
+                    continue;
+                }
 
                 // Extract parameter names for searchable text
                 $paramNames = [];
@@ -157,10 +187,10 @@ class ReindexOperationsJob implements ShouldQueue
                     ['operation_id' => $operationId],
                     [
                         'package_name' => $packageName,
-                        'summary' => $summary ?: null,
+                        'summary' => $summary ? mb_substr($summary, 0, self::SUMMARY_CHARS) : null,
                         'method' => $method,
                         'path' => $path,
-                        'searchable_text' => $searchableText,
+                        'searchable_text' => mb_strcut($searchableText, 0, self::TEXT_BYTES),
                         'param_schema' => $paramSchemaJson,
                         'updated_at' => now(),
                     ]
@@ -179,6 +209,10 @@ class ReindexOperationsJob implements ShouldQueue
         $packages = ClarionPackageServiceProvider::getPackageDescriptions();
 
         foreach ($packages as $packageName => $meta) {
+            if (mb_strlen($packageName) > self::PACKAGE_NAME_CHARS) {
+                continue; // Warned about in handle().
+            }
+
             $packageDescription = $meta['description'] ?? '';
             $shortName = $this->getShortName($packageName);
             $customPrompts = ClarionPackageServiceProvider::getCustomPrompts($packageName);
@@ -189,6 +223,16 @@ class ReindexOperationsJob implements ShouldQueue
 
             foreach ($customPrompts as $promptKey => $promptContent) {
                 $operationId = "{$shortName}_{$promptKey}";
+
+                // The id is never cut, and neither is the prompt: a cut
+                // prompt would be run as if it were the whole one.
+                if (mb_strlen($operationId) > self::OPERATION_ID_CHARS
+                    || strlen((string) $promptContent) > self::TEXT_BYTES) {
+                    Log::warning('Skipping prompt whose id or content does not fit the search index', [
+                        'operation_id' => mb_substr($operationId, 0, self::OPERATION_ID_CHARS),
+                    ]);
+                    continue;
+                }
 
                 // Build searchable text from prompt content + package description
                 $searchableText = trim("{$promptContent} {$packageDescription}");
@@ -206,7 +250,7 @@ class ReindexOperationsJob implements ShouldQueue
                         'summary' => trim("{$shortName}: {$promptKey}"),
                         'method' => null,
                         'path' => null,
-                        'searchable_text' => $searchableText,
+                        'searchable_text' => mb_strcut($searchableText, 0, self::TEXT_BYTES),
                         'param_schema' => null,
                         'prompt_content' => $promptContent,
                         'updated_at' => now(),
