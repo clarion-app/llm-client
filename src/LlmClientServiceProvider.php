@@ -468,6 +468,32 @@ class LlmClientServiceProvider extends ClarionPackageServiceProvider
             );
         });
 
+        // The two classes below take optional collaborators (nullable, null
+        // by default). Laravel 11 built such a parameter from the container
+        // whenever it could; later framework lines pass null unless the
+        // parameter's class is bound, so a handler built by the container
+        // would quietly record no usage and condense nothing. These bindings
+        // build each class the way Laravel 11 autowiring did, on every line:
+        // a new instance per resolution (not a singleton), every resolvable
+        // collaborator resolved, an unbound interface left null.
+        $this->app->bind(\ClarionApp\LlmClient\Services\ToolResultCondenser::class, function ($app) {
+            return new \ClarionApp\LlmClient\Services\ToolResultCondenser(
+                $app->make(\ClarionApp\LlmClient\Services\StructureReducer::class),
+                $app->bound(\ClarionApp\LlmClient\Contracts\LlmProvider::class)
+                    ? $app->make(\ClarionApp\LlmClient\Contracts\LlmProvider::class)
+                    : null,
+                $app->make(ProviderRegistry::class),
+            );
+        });
+
+        $this->app->bind(\ClarionApp\LlmClient\AgentLoopStreamHandler::class, function ($app) {
+            return new \ClarionApp\LlmClient\AgentLoopStreamHandler(
+                $app->make(\ClarionApp\LlmClient\Services\ToolResultCondenser::class),
+                $app->make(\ClarionApp\LlmClient\Services\MetricsRecorder::class),
+                $app->make(\ClarionApp\LlmClient\Services\RunTraceRecorder::class),
+            );
+        });
+
         $this->app->singleton(McpPromptRegistry::class, function ($app) {
             return new McpPromptRegistry();
         });

@@ -7,6 +7,7 @@ use ClarionApp\EloquentMultiChainBridge\EloquentMultiChainBridge;
 use ClarionApp\MultiChain\Facades\MultiChain;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -347,13 +348,43 @@ trait ReplicatedPayloadsFixture
             $this->assertSame($message, $thrown->getPrevious()->getMessage(), "{$name}: the driver's message");
             $this->assertSame($connection, $thrown->getConnectionName(), "{$name}: on this connection");
             $this->assertStringStartsWith("INSERT INTO {$table} (", $thrown->getSql(), "{$name}: refused at the insert");
-            $this->assertStringStartsWith("{$message} (Connection: {$connection}, SQL: INSERT INTO {$table} (", $thrown->getMessage(), "{$name}: the message");
+            $details = $this->connectionDetailsInMessage($connection);
+            $this->assertStringStartsWith("{$message} (Connection: {$connection}{$details}, SQL: INSERT INTO {$table} (", $thrown->getMessage(), "{$name}: the message");
         } else {
             $this->assertNull($cause, "{$name}: thrown directly");
             $this->assertNull($thrown->getPrevious(), "{$name}: with no cause");
             $this->assertSame($message, $thrown->getMessage(), "{$name}: the message");
         }
         $this->assertSame(0, DB::table($table)->where('id', $entry['id'])->count(), "{$name}: nothing is written");
+    }
+
+    /**
+     * What the framework writes about the connection between its name and
+     * the SQL in a query exception's message. Laravel 11 writes nothing
+     * there. Laravel 13 writes the connection's own details, read here from
+     * that connection's configuration: the database alone on SQLite, and
+     * on other drivers the socket, or else the host and port, before it.
+     */
+    private function connectionDetailsInMessage(string $connection): string
+    {
+        if ((int) explode('.', Application::VERSION)[0] < 13) {
+            return '';
+        }
+
+        $config = DB::connection($connection)->getConfig();
+        $segments = [];
+        if (($config['driver'] ?? '') !== 'sqlite') {
+            if (!empty($config['unix_socket'])) {
+                $segments[] = 'Socket: '.$config['unix_socket'];
+            } else {
+                $host = $config['host'] ?? '';
+                $segments[] = 'Host: '.(is_array($host) ? implode(', ', $host) : $host);
+                $segments[] = 'Port: '.($config['port'] ?? '');
+            }
+        }
+        $segments[] = 'Database: '.($config['database'] ?? '');
+
+        return ', '.implode(', ', $segments);
     }
 
     /**
