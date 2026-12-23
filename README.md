@@ -143,6 +143,23 @@ Existing behaviour, documented rather than changed:
 - **Redirects.** A redirect from the named server is followed by the provider client exactly as for conversation work (Guzzle defaults: up to 5 hops, a 302 POST becomes a bodyless GET, `Authorization` is dropped across origins, but an Anthropic `x-api-key` header is kept). Point servers only at addresses you trust.
 - **llama.cpp time limit.** llama.cpp-typed servers are fixed at 240 s: the key `llm-client.providers.llama.cpp.timeout` is unreachable through Laravel's dotted lookup, so `LLM_LLAMA_CPP_TIMEOUT` has no effect, for conversation work and one-shot requests alike.
 
+## Development
+
+### Framework versions
+
+The package declares `laravel/framework ^11.50|^13.0`: live hosts still run Laravel 11, and the package must keep loading there. Its own test harness runs Laravel 13 (`orchestra/testbench` ^11.5, PHPUnit 11.5). Use nothing that exists only in Laravel 12 or 13 (for example `HasVersion4Uuids`, or `Context::remember`/`increment`/`scope`/`except`).
+
+Install and update with `COMPOSER_ROOT_VERSION=dev-main`, because `clarion-app/backend` requires this package as `dev-main`:
+
+```bash
+COMPOSER_ROOT_VERSION=dev-main composer install --no-interaction --no-progress
+COMPOSER_ROOT_VERSION=dev-main composer update --no-interaction
+```
+
+### Temporary http-queue override
+
+`clarion-app/http-queue` still declares `illuminate/support` and `illuminate/queue` `^11.0|^12.0`, which makes Laravel 13 unresolvable. Until it allows Laravel 13 itself, `composer.json` carries a root-only `package` repository entry that redeclares `clarion-app/http-queue` `dev-main` at commit `5941d07ec5415b5348c7184a2b221dc8e0d9704f`, with the same autoload, service provider and `guzzlehttp/guzzle` constraint as the published package, and only the two illuminate constraints widened to `^11.0|^13.0`. Composer reads `repositories` only from the root package, so hosts, other packages and Packagist never see it and keep resolving the real http-queue. Remove the entry together with the http-queue change that widens its own constraint, not on its own; until then the harness tests the pinned commit, not http-queue's latest `main`.
+
 ## Testing
 
 ### Test Suites
@@ -155,10 +172,25 @@ The package maintains three test suites:
 
 ### Running Tests
 
-```bash
-# All suites
-composer test
+Three suites gate a change. Each runs past Composer's 300 s script timeout, hence the prefix:
 
+```bash
+# Fast suite (SQLite :memory:, excludes the real-* groups), about 11 minutes
+COMPOSER_PROCESS_TIMEOUT=0 composer test
+
+# Real database: starts and destroys its own mariadb:11.8 container (needs Docker);
+# strict mode turns "no Docker" skips into failures
+LLM_CLIENT_REAL_DB_STRICT=1 COMPOSER_PROCESS_TIMEOUT=0 composer test:real-db
+
+# Real processes: real web, worker and scheduler processes with stand-in model and
+# Telegram servers on the same throwaway database (needs Docker, posix, pcntl,
+# proc_open, setsid and the sibling telegram-integration-backend), about 40 minutes
+LLM_CLIENT_REAL_DB_STRICT=1 COMPOSER_PROCESS_TIMEOUT=0 composer test:real-process
+```
+
+When each suite must run, and the optional `test:real-docker` and `test:real-speckit-cli`, are listed in the clarion-app root's `.specify/memory/checks.md` (section `llm-client`), which is the authoritative list.
+
+```bash
 # Specific suite
 ./vendor/bin/phpunit --testsuite Integration
 
