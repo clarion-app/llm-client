@@ -1,0 +1,1269 @@
+{
+    "app_key": "base64:bGxtLWNsaWVudC11cGdyYWRlLWZpeHR1cmUta2V5ISE=",
+    "capture_instant": "2026-12-22 12:34:56.123456",
+    "capture_instant_timezone": "UTC",
+    "captured_on": {
+        "laravel": "11.54.0",
+        "php": "8.6.0"
+    },
+    "cast_coverage": {
+        "ClarionApp\\LlmClient\\Casts\\PlainDecimalCast:10": [
+            "SpendingCeiling.amount"
+        ],
+        "ClarionApp\\LlmClient\\Casts\\PlainDecimalCast:4": [
+            "ReductionStep.history_budget_ratio",
+            "ReductionStep.threshold_ratio",
+            "SpendingCeiling.approach_threshold"
+        ],
+        "ClarionApp\\LlmClient\\Casts\\PlainDecimalCast:8": [
+            "ModelPrice.fresh_input_rate",
+            "ModelPrice.output_rate",
+            "ModelPrice.reused_input_rate"
+        ],
+        "ClarionApp\\LlmClient\\Casts\\VectorEmbeddingCast": [
+            "EpisodicMemory.embedding",
+            "DeclarativeMemory.embedding"
+        ],
+        "ClarionApp\\LlmClient\\Contracts\\ProviderType": [
+            "Conversation.provider_override"
+        ],
+        "array": [
+            "CodingProject.command_allowlist",
+            "Message.tool_data",
+            "EpisodicMemory.topics",
+            "FeedbackExtractionLog.signal_ids",
+            "EvalCaseVersion.expectations",
+            "McpClientServer.args",
+            "ReductionStep.withheld_tools"
+        ],
+        "boolean": [
+            "Agent.is_active",
+            "Agent.is_default_handler",
+            "CodingProject.network_enabled",
+            "SchedulerTrigger.is_active",
+            "SchedulerTrigger.last_condition_state",
+            "Conversation.is_processing",
+            "EpisodicMemory.protected",
+            "ReductionStep.enabled",
+            "RateLimit.waived",
+            "SpendingCeiling.waived",
+            "ConversationWorkCeiling.waived"
+        ],
+        "datetime": [
+            "AgentVersion.git_committed_at",
+            "SchedulerTrigger.last_evaluated_at",
+            "Conversation.ended_at",
+            "Conversation.routing_disclosed_at",
+            "FeedbackSignal.processed_at",
+            "ModelPrice.effective_from",
+            "ModelPrice.effective_until"
+        ],
+        "datetime (null)": [
+            "Server.deleted_at",
+            "LanguageModel.deleted_at",
+            "RoleAssignment.deleted_at",
+            "Agent.deleted_at",
+            "AgentVersion.deleted_at",
+            "AgentHelperAssignment.deleted_at",
+            "AgentShareGrant.deleted_at",
+            "CapabilityOffering.deleted_at",
+            "CodingProject.deleted_at",
+            "SchedulerTrigger.deleted_at",
+            "Conversation.deleted_at",
+            "Message.deleted_at",
+            "EpisodicMemory.deleted_at",
+            "DeclarativeMemory.deleted_at",
+            "FeedbackSignal.deleted_at",
+            "FeedbackExtractionLog.deleted_at",
+            "FeedbackOptOut.deleted_at",
+            "EvalSuite.deleted_at",
+            "EvalCase.deleted_at",
+            "EvalCaseVersion.deleted_at",
+            "McpClientServer.deleted_at",
+            "ModelPrice.deleted_at",
+            "ReductionStep.deleted_at",
+            "RateLimit.deleted_at",
+            "SpendingCeiling.deleted_at",
+            "ConversationWorkCeiling.deleted_at"
+        ],
+        "encrypted": [
+            "Server.token",
+            "McpClientServer.credential"
+        ],
+        "enum accessor": [
+            "Server.provider_type",
+            "RoleAssignment.role",
+            "McpClientServer.transport"
+        ],
+        "integer": [
+            "CodingProject.memory_limit_override_mb",
+            "CodingProject.output_cap_override_bytes",
+            "CodingProject.pids_limit_override",
+            "CodingProject.time_limit_override_seconds",
+            "SchedulerTrigger.retry_limit",
+            "DeclarativeMemory.confidence_level",
+            "FeedbackExtractionLog.confidence_score",
+            "FeedbackExtractionLog.signals_count",
+            "RateLimit.max_requests",
+            "RateLimit.window_seconds",
+            "ConversationWorkCeiling.max_work_units",
+            "ConversationWorkCeiling.window_seconds"
+        ],
+        "integer (null)": [
+            "CodingProject.disk_limit_override_mb"
+        ]
+    },
+    "casts_only_on_models_not_replicated": {
+        "backed enum ClarionApp\\LlmClient\\Contracts\\MemoryScope": [
+            "MemoryEntry"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\ActionOutcome": [
+            "AgentRunAction"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\ActionType": [
+            "AgentRunAction"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\AnswerMethod": [
+            "AgentQuestion"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\CeilingOrigin": [
+            "TaskBudget"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\EvalCaseOutcome": [
+            "EvalCaseResult"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\EvalRunCaseStatus": [
+            "EvalRunCase"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\EvalRunStatus": [
+            "EvalRun"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\PresentationFallbackReason": [
+            "AgentQuestion"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\PresentationMode": [
+            "AgentQuestion"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\QuestionState": [
+            "AgentQuestion"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\RunEndState": [
+            "AgentRun",
+            "AgentRunStep"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\RunKind": [
+            "AgentRun"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\RunRelation": [
+            "AgentRunMessage"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\TaskBudgetState": [
+            "TaskBudget"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\ToolFailureCategory": [
+            "ToolInvocationRecord"
+        ],
+        "backed enum ClarionApp\\LlmClient\\ValueObjects\\UnansweredPolicy": [
+            "AgentQuestion"
+        ],
+        "date:Y-m-d": [
+            "EvalPassRateSummary"
+        ],
+        "datetime:Y-m-d H:i:s.u": [
+            "AgentRun",
+            "AgentRunStatusMessage",
+            "ConsensusRequest"
+        ],
+        "immutable_datetime": [
+            "DegradationEvent"
+        ],
+        "json": [
+            "ChunkSummary"
+        ],
+        "string": [
+            "ConsensusRequest",
+            "Delegation",
+            "ManagedTask",
+            "ManagedTaskPart",
+            "SequenceRun",
+            "StageResult"
+        ]
+    },
+    "insert_order": [
+        "users",
+        "ClarionApp\\LlmClient\\Models\\Server",
+        "ClarionApp\\LlmClient\\Models\\LanguageModel",
+        "ClarionApp\\LlmClient\\Models\\RoleAssignment",
+        "ClarionApp\\LlmClient\\Models\\Agent",
+        "ClarionApp\\LlmClient\\Models\\AgentVersion",
+        "ClarionApp\\LlmClient\\Models\\AgentHelperAssignment",
+        "ClarionApp\\LlmClient\\Models\\AgentShareGrant",
+        "ClarionApp\\LlmClient\\Models\\CapabilityOffering",
+        "ClarionApp\\LlmClient\\Models\\CodingProject",
+        "ClarionApp\\LlmClient\\Models\\SchedulerTrigger",
+        "ClarionApp\\LlmClient\\Models\\Conversation",
+        "ClarionApp\\LlmClient\\Models\\Message",
+        "ClarionApp\\LlmClient\\Models\\EpisodicMemory",
+        "ClarionApp\\LlmClient\\Models\\DeclarativeMemory",
+        "ClarionApp\\LlmClient\\Models\\FeedbackSignal",
+        "ClarionApp\\LlmClient\\Models\\FeedbackExtractionLog",
+        "ClarionApp\\LlmClient\\Models\\FeedbackOptOut",
+        "ClarionApp\\LlmClient\\Models\\EvalSuite",
+        "ClarionApp\\LlmClient\\Models\\EvalCase",
+        "ClarionApp\\LlmClient\\Models\\EvalCaseVersion",
+        "ClarionApp\\LlmClient\\Models\\McpClientServer",
+        "ClarionApp\\LlmClient\\Models\\ModelPrice",
+        "ClarionApp\\LlmClient\\Models\\ReductionStep",
+        "ClarionApp\\LlmClient\\Models\\RateLimit",
+        "ClarionApp\\LlmClient\\Models\\SpendingCeiling",
+        "ClarionApp\\LlmClient\\Models\\ConversationWorkCeiling"
+    ],
+    "model_count": 26,
+    "models": {
+        "ClarionApp\\LlmClient\\Models\\Agent": {
+            "attributes": {
+                "cloned_from_agent_id": null,
+                "current_version_id": "00000158-0000-4000-8000-000000000105",
+                "is_active": true,
+                "is_default_handler": false,
+                "linked_file_path": "agents/fixture.agent.md",
+                "linked_repository_path": "/srv/agents/fixture-repo",
+                "linked_synced_file_hash": "b302eb556c6bf17692b18b7941141d28e85477ea6ed7c7d56133eb23fbb8f0e2",
+                "name": "Fixture agent ✓",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "is_active": "boolean",
+                "is_default_handler": "boolean"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000104",
+            "name": "Agent",
+            "publishedJson": "{\"tableName\":\"agents\",\"tableData\":{\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"name\":\"Fixture agent \\u2713\",\"current_version_id\":\"00000158-0000-4000-8000-000000000105\",\"linked_repository_path\":\"\\/srv\\/agents\\/fixture-repo\",\"linked_file_path\":\"agents\\/fixture.agent.md\",\"linked_synced_file_hash\":\"b302eb556c6bf17692b18b7941141d28e85477ea6ed7c7d56133eb23fbb8f0e2\",\"cloned_from_agent_id\":null,\"is_active\":true,\"is_default_handler\":false,\"id\":\"00000158-0000-4000-8000-000000000104\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000005",
+            "tableData": {
+                "cloned_from_agent_id": null,
+                "created_at": "2026-12-22 12:34:56",
+                "current_version_id": "00000158-0000-4000-8000-000000000105",
+                "id": "00000158-0000-4000-8000-000000000104",
+                "is_active": true,
+                "is_default_handler": false,
+                "linked_file_path": "agents/fixture.agent.md",
+                "linked_repository_path": "/srv/agents/fixture-repo",
+                "linked_synced_file_hash": "b302eb556c6bf17692b18b7941141d28e85477ea6ed7c7d56133eb23fbb8f0e2",
+                "name": "Fixture agent ✓",
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "tableName": "agents"
+        },
+        "ClarionApp\\LlmClient\\Models\\AgentHelperAssignment": {
+            "attributes": {
+                "helper_agent_id": "00000158-0000-4000-8000-000000000104",
+                "owner_user_id": "00000158-0000-4000-8000-000000000001",
+                "parent_agent_id": "00000158-0000-4000-8000-000000000104"
+            },
+            "casts": {
+                "deleted_at": "datetime"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000106",
+            "name": "AgentHelperAssignment",
+            "publishedJson": "{\"tableName\":\"agent_helper_assignments\",\"tableData\":{\"parent_agent_id\":\"00000158-0000-4000-8000-000000000104\",\"helper_agent_id\":\"00000158-0000-4000-8000-000000000104\",\"owner_user_id\":\"00000158-0000-4000-8000-000000000001\",\"id\":\"00000158-0000-4000-8000-000000000106\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000007",
+            "tableData": {
+                "created_at": "2026-12-22 12:34:56",
+                "helper_agent_id": "00000158-0000-4000-8000-000000000104",
+                "id": "00000158-0000-4000-8000-000000000106",
+                "owner_user_id": "00000158-0000-4000-8000-000000000001",
+                "parent_agent_id": "00000158-0000-4000-8000-000000000104",
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "tableName": "agent_helper_assignments"
+        },
+        "ClarionApp\\LlmClient\\Models\\AgentShareGrant": {
+            "attributes": {
+                "agent_id": "00000158-0000-4000-8000-000000000104",
+                "owner_user_id": "00000158-0000-4000-8000-000000000001",
+                "permission": "use",
+                "recipient_user_id": "00000158-0000-4000-8000-000000000002"
+            },
+            "casts": {
+                "deleted_at": "datetime"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000107",
+            "name": "AgentShareGrant",
+            "publishedJson": "{\"tableName\":\"agent_share_grants\",\"tableData\":{\"agent_id\":\"00000158-0000-4000-8000-000000000104\",\"owner_user_id\":\"00000158-0000-4000-8000-000000000001\",\"recipient_user_id\":\"00000158-0000-4000-8000-000000000002\",\"permission\":\"use\",\"id\":\"00000158-0000-4000-8000-000000000107\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000008",
+            "tableData": {
+                "agent_id": "00000158-0000-4000-8000-000000000104",
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000107",
+                "owner_user_id": "00000158-0000-4000-8000-000000000001",
+                "permission": "use",
+                "recipient_user_id": "00000158-0000-4000-8000-000000000002",
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "tableName": "agent_share_grants"
+        },
+        "ClarionApp\\LlmClient\\Models\\AgentVersion": {
+            "attributes": {
+                "agent_id": "00000158-0000-4000-8000-000000000104",
+                "changed_by_user_id": "00000158-0000-4000-8000-000000000001",
+                "content_hash": "967a34456f698dfe14f18cbaba79ece209b88dda9b575c8e92b44096e6726d79",
+                "git_author_name": "Fixture Äuthor",
+                "git_commit_hash": "9dee5fc2fceffbc5e26d3b203e17105551cf3844",
+                "git_committed_at": "2026-12-20 08:15:30.654321",
+                "raw_definition": "---\nname: Fixture agent ✓\n---\nFixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash\n",
+                "restored_from_version_id": null,
+                "source": "git",
+                "version_number": 3
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "git_committed_at": "datetime"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000105",
+            "name": "AgentVersion",
+            "publishedJson": "{\"tableName\":\"agent_versions\",\"tableData\":{\"agent_id\":\"00000158-0000-4000-8000-000000000104\",\"version_number\":3,\"raw_definition\":\"---\\nname: Fixture agent \\u2713\\n---\\nFixture text: \\u201cquotes\\u201d, \\u00fcn\\u00efcode \\u2713, a\\/slash and a \\\\backslash\\n\",\"content_hash\":\"967a34456f698dfe14f18cbaba79ece209b88dda9b575c8e92b44096e6726d79\",\"source\":\"git\",\"changed_by_user_id\":\"00000158-0000-4000-8000-000000000001\",\"restored_from_version_id\":null,\"git_commit_hash\":\"9dee5fc2fceffbc5e26d3b203e17105551cf3844\",\"git_author_name\":\"Fixture \\u00c4uthor\",\"git_committed_at\":\"2026-12-20 08:15:30\",\"id\":\"00000158-0000-4000-8000-000000000105\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000006",
+            "tableData": {
+                "agent_id": "00000158-0000-4000-8000-000000000104",
+                "changed_by_user_id": "00000158-0000-4000-8000-000000000001",
+                "content_hash": "967a34456f698dfe14f18cbaba79ece209b88dda9b575c8e92b44096e6726d79",
+                "created_at": "2026-12-22 12:34:56",
+                "git_author_name": "Fixture Äuthor",
+                "git_commit_hash": "9dee5fc2fceffbc5e26d3b203e17105551cf3844",
+                "git_committed_at": "2026-12-20 08:15:30",
+                "id": "00000158-0000-4000-8000-000000000105",
+                "raw_definition": "---\nname: Fixture agent ✓\n---\nFixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash\n",
+                "restored_from_version_id": null,
+                "source": "git",
+                "updated_at": "2026-12-22 12:34:56",
+                "version_number": 3
+            },
+            "tableName": "agent_versions"
+        },
+        "ClarionApp\\LlmClient\\Models\\CapabilityOffering": {
+            "attributes": {
+                "caller_agent_id": "00000158-0000-4000-8000-000000000104",
+                "capability_description": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "capability_name": "summarise_release_notes",
+                "input_description": "A path such as docs/release/notes.md",
+                "offered_agent_id": "00000158-0000-4000-8000-000000000104",
+                "owner_user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "deleted_at": "datetime"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000108",
+            "name": "CapabilityOffering",
+            "publishedJson": "{\"tableName\":\"agent_capability_offerings\",\"tableData\":{\"offered_agent_id\":\"00000158-0000-4000-8000-000000000104\",\"caller_agent_id\":\"00000158-0000-4000-8000-000000000104\",\"owner_user_id\":\"00000158-0000-4000-8000-000000000001\",\"capability_name\":\"summarise_release_notes\",\"capability_description\":\"Fixture text: \\u201cquotes\\u201d, \\u00fcn\\u00efcode \\u2713, a\\/slash and a \\\\backslash\",\"input_description\":\"A path such as docs\\/release\\/notes.md\",\"id\":\"00000158-0000-4000-8000-000000000108\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000009",
+            "tableData": {
+                "caller_agent_id": "00000158-0000-4000-8000-000000000104",
+                "capability_description": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "capability_name": "summarise_release_notes",
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000108",
+                "input_description": "A path such as docs/release/notes.md",
+                "offered_agent_id": "00000158-0000-4000-8000-000000000104",
+                "owner_user_id": "00000158-0000-4000-8000-000000000001",
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "tableName": "agent_capability_offerings"
+        },
+        "ClarionApp\\LlmClient\\Models\\CodingProject": {
+            "attributes": {
+                "command_allowlist": [
+                    "composer",
+                    "vendor/bin/phpunit",
+                    "php artisan test",
+                    "grep \"ü\""
+                ],
+                "confirmation_relaxed": false,
+                "cpu_limit_override": "1.50",
+                "disk_limit_override_mb": null,
+                "memory_limit_override_mb": 2048,
+                "name": "Fixture project ✓",
+                "network_enabled": true,
+                "output_cap_override_bytes": 1048576,
+                "pids_limit_override": 256,
+                "root_path": "/home/fixture/projects/upgrade",
+                "test_command": "vendor/bin/phpunit --testdox",
+                "time_limit_override_seconds": 600,
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "command_allowlist": "array",
+                "deleted_at": "datetime",
+                "disk_limit_override_mb": "integer",
+                "memory_limit_override_mb": "integer",
+                "network_enabled": "boolean",
+                "output_cap_override_bytes": "integer",
+                "pids_limit_override": "integer",
+                "time_limit_override_seconds": "integer"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000109",
+            "name": "CodingProject",
+            "publishedJson": "{\"tableName\":\"coding_projects\",\"tableData\":{\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"name\":\"Fixture project \\u2713\",\"root_path\":\"\\/home\\/fixture\\/projects\\/upgrade\",\"test_command\":\"vendor\\/bin\\/phpunit --testdox\",\"confirmation_relaxed\":false,\"command_allowlist\":[\"composer\",\"vendor\\/bin\\/phpunit\",\"php artisan test\",\"grep \\\"\\u00fc\\\"\"],\"network_enabled\":true,\"time_limit_override_seconds\":600,\"memory_limit_override_mb\":2048,\"cpu_limit_override\":\"1.50\",\"pids_limit_override\":256,\"disk_limit_override_mb\":null,\"output_cap_override_bytes\":1048576,\"id\":\"00000158-0000-4000-8000-000000000109\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000010",
+            "tableData": {
+                "command_allowlist": [
+                    "composer",
+                    "vendor/bin/phpunit",
+                    "php artisan test",
+                    "grep \"ü\""
+                ],
+                "confirmation_relaxed": false,
+                "cpu_limit_override": "1.50",
+                "created_at": "2026-12-22 12:34:56",
+                "disk_limit_override_mb": null,
+                "id": "00000158-0000-4000-8000-000000000109",
+                "memory_limit_override_mb": 2048,
+                "name": "Fixture project ✓",
+                "network_enabled": true,
+                "output_cap_override_bytes": 1048576,
+                "pids_limit_override": 256,
+                "root_path": "/home/fixture/projects/upgrade",
+                "test_command": "vendor/bin/phpunit --testdox",
+                "time_limit_override_seconds": 600,
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "tableName": "coding_projects"
+        },
+        "ClarionApp\\LlmClient\\Models\\Conversation": {
+            "attributes": {
+                "active_task_budget_id": null,
+                "agent_id": "00000158-0000-4000-8000-000000000104",
+                "agent_version_id": "00000158-0000-4000-8000-000000000105",
+                "channel": "web",
+                "character": "assistant",
+                "coding_project_id": "00000158-0000-4000-8000-000000000109",
+                "ended_at": "2026-12-22 12:30:00.500000",
+                "is_processing": false,
+                "model": "fixture-model/large",
+                "provider_override": "llama.cpp",
+                "routing_disclosed_at": "2026-12-22 12:00:01.000001",
+                "routing_reason": "explicit",
+                "scheduler_trigger_id": "00000158-0000-4000-8000-000000000110",
+                "server_id": "00000158-0000-4000-8000-000000000101",
+                "title": "Fixture conversation: Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "ended_at": "datetime",
+                "is_processing": "boolean",
+                "provider_override": "ClarionApp\\LlmClient\\Contracts\\ProviderType",
+                "routing_disclosed_at": "datetime"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000111",
+            "name": "Conversation",
+            "publishedJson": "{\"tableName\":\"conversations\",\"tableData\":{\"server_id\":\"00000158-0000-4000-8000-000000000101\",\"title\":\"Fixture conversation: Fixture text: \\u201cquotes\\u201d, \\u00fcn\\u00efcode \\u2713, a\\/slash and a \\\\backslash\",\"model\":\"fixture-model\\/large\",\"character\":\"assistant\",\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"is_processing\":false,\"channel\":\"web\",\"provider_override\":\"llama.cpp\",\"ended_at\":\"2026-12-22 12:30:00\",\"agent_id\":\"00000158-0000-4000-8000-000000000104\",\"agent_version_id\":\"00000158-0000-4000-8000-000000000105\",\"routing_reason\":\"explicit\",\"routing_disclosed_at\":\"2026-12-22 12:00:01\",\"coding_project_id\":\"00000158-0000-4000-8000-000000000109\",\"scheduler_trigger_id\":\"00000158-0000-4000-8000-000000000110\",\"active_task_budget_id\":null,\"id\":\"00000158-0000-4000-8000-000000000111\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000012",
+            "tableData": {
+                "active_task_budget_id": null,
+                "agent_id": "00000158-0000-4000-8000-000000000104",
+                "agent_version_id": "00000158-0000-4000-8000-000000000105",
+                "channel": "web",
+                "character": "assistant",
+                "coding_project_id": "00000158-0000-4000-8000-000000000109",
+                "created_at": "2026-12-22 12:34:56",
+                "ended_at": "2026-12-22 12:30:00",
+                "id": "00000158-0000-4000-8000-000000000111",
+                "is_processing": false,
+                "model": "fixture-model/large",
+                "provider_override": "llama.cpp",
+                "routing_disclosed_at": "2026-12-22 12:00:01",
+                "routing_reason": "explicit",
+                "scheduler_trigger_id": "00000158-0000-4000-8000-000000000110",
+                "server_id": "00000158-0000-4000-8000-000000000101",
+                "title": "Fixture conversation: Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "tableName": "conversations"
+        },
+        "ClarionApp\\LlmClient\\Models\\ConversationWorkCeiling": {
+            "attributes": {
+                "max_work_units": 500,
+                "scope_id": "00000158-0000-4000-8000-000000000001",
+                "scope_type": "user",
+                "waived": true,
+                "window_seconds": 86400
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "max_work_units": "integer",
+                "waived": "boolean",
+                "window_seconds": "integer"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000126",
+            "name": "ConversationWorkCeiling",
+            "publishedJson": "{\"tableName\":\"conversation_work_ceilings\",\"tableData\":{\"scope_type\":\"user\",\"scope_id\":\"00000158-0000-4000-8000-000000000001\",\"max_work_units\":500,\"window_seconds\":86400,\"waived\":true,\"id\":\"00000158-0000-4000-8000-000000000126\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000027",
+            "tableData": {
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000126",
+                "max_work_units": 500,
+                "scope_id": "00000158-0000-4000-8000-000000000001",
+                "scope_type": "user",
+                "updated_at": "2026-12-22 12:34:56",
+                "waived": true,
+                "window_seconds": 86400
+            },
+            "tableName": "conversation_work_ceilings"
+        },
+        "ClarionApp\\LlmClient\\Models\\DeclarativeMemory": {
+            "attributes": {
+                "confidence_level": 80,
+                "content": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "embedding": [
+                    -0.25,
+                    0.0,
+                    0.75,
+                    0.12345678
+                ],
+                "source": "user_stated",
+                "type": "preference",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "confidence_level": "integer",
+                "deleted_at": "datetime",
+                "embedding": "ClarionApp\\LlmClient\\Casts\\VectorEmbeddingCast"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000114",
+            "name": "DeclarativeMemory",
+            "publishedJson": "{\"tableName\":\"declarative_memories\",\"tableData\":{\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"type\":\"preference\",\"content\":\"Fixture text: \\u201cquotes\\u201d, \\u00fcn\\u00efcode \\u2713, a\\/slash and a \\\\backslash\",\"source\":\"user_stated\",\"confidence_level\":80,\"embedding\":[-0.25,0,0.75,0.12345678],\"id\":\"00000158-0000-4000-8000-000000000114\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000015",
+            "tableData": {
+                "confidence_level": 80,
+                "content": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "created_at": "2026-12-22 12:34:56",
+                "embedding": [
+                    -0.25,
+                    0,
+                    0.75,
+                    0.12345678
+                ],
+                "id": "00000158-0000-4000-8000-000000000114",
+                "source": "user_stated",
+                "type": "preference",
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "tableName": "declarative_memories"
+        },
+        "ClarionApp\\LlmClient\\Models\\EpisodicMemory": {
+            "attributes": {
+                "conversation_id": "00000158-0000-4000-8000-000000000111",
+                "embedding": [
+                    0.125,
+                    -0.5,
+                    1.0,
+                    0.33333333
+                ],
+                "protected": true,
+                "summary": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "summary_word_count": 12,
+                "topics": [
+                    "upgrade",
+                    "ünïcode",
+                    "a/b"
+                ],
+                "user_id": "00000158-0000-4000-8000-000000000001",
+                "word_count": 120
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "embedding": "ClarionApp\\LlmClient\\Casts\\VectorEmbeddingCast",
+                "protected": "boolean",
+                "topics": "array"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000113",
+            "name": "EpisodicMemory",
+            "publishedJson": "{\"tableName\":\"episodic_memories\",\"tableData\":{\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"conversation_id\":\"00000158-0000-4000-8000-000000000111\",\"summary\":\"Fixture text: \\u201cquotes\\u201d, \\u00fcn\\u00efcode \\u2713, a\\/slash and a \\\\backslash\",\"topics\":[\"upgrade\",\"\\u00fcn\\u00efcode\",\"a\\/b\"],\"protected\":true,\"word_count\":120,\"summary_word_count\":12,\"embedding\":[0.125,-0.5,1,0.33333333],\"id\":\"00000158-0000-4000-8000-000000000113\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000014",
+            "tableData": {
+                "conversation_id": "00000158-0000-4000-8000-000000000111",
+                "created_at": "2026-12-22 12:34:56",
+                "embedding": [
+                    0.125,
+                    -0.5,
+                    1,
+                    0.33333333
+                ],
+                "id": "00000158-0000-4000-8000-000000000113",
+                "protected": true,
+                "summary": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "summary_word_count": 12,
+                "topics": [
+                    "upgrade",
+                    "ünïcode",
+                    "a/b"
+                ],
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "00000158-0000-4000-8000-000000000001",
+                "word_count": 120
+            },
+            "tableName": "episodic_memories"
+        },
+        "ClarionApp\\LlmClient\\Models\\EvalCase": {
+            "attributes": {
+                "current_version_id": "00000158-0000-4000-8000-000000000120",
+                "suite_id": "00000158-0000-4000-8000-000000000118"
+            },
+            "casts": {
+                "deleted_at": "datetime"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000119",
+            "name": "EvalCase",
+            "publishedJson": "{\"tableName\":\"eval_cases\",\"tableData\":{\"suite_id\":\"00000158-0000-4000-8000-000000000118\",\"current_version_id\":\"00000158-0000-4000-8000-000000000120\",\"id\":\"00000158-0000-4000-8000-000000000119\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000020",
+            "tableData": {
+                "created_at": "2026-12-22 12:34:56",
+                "current_version_id": "00000158-0000-4000-8000-000000000120",
+                "id": "00000158-0000-4000-8000-000000000119",
+                "suite_id": "00000158-0000-4000-8000-000000000118",
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "tableName": "eval_cases"
+        },
+        "ClarionApp\\LlmClient\\Models\\EvalCaseVersion": {
+            "attributes": {
+                "case_id": "00000158-0000-4000-8000-000000000119",
+                "expectations": [
+                    {
+                        "kind": "contains",
+                        "value": "docs/ü.md"
+                    },
+                    {
+                        "kind": "tool_called",
+                        "value": {
+                            "name": "execute_operation",
+                            "times": 1
+                        }
+                    }
+                ],
+                "expected_behavior": "Answers with the path docs/ü.md",
+                "given": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "version_number": 1
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "expectations": "array"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000120",
+            "name": "EvalCaseVersion",
+            "publishedJson": "{\"tableName\":\"eval_case_versions\",\"tableData\":{\"case_id\":\"00000158-0000-4000-8000-000000000119\",\"version_number\":1,\"given\":\"Fixture text: \\u201cquotes\\u201d, \\u00fcn\\u00efcode \\u2713, a\\/slash and a \\\\backslash\",\"expected_behavior\":\"Answers with the path docs\\/\\u00fc.md\",\"expectations\":[{\"kind\":\"contains\",\"value\":\"docs\\/\\u00fc.md\"},{\"kind\":\"tool_called\",\"value\":{\"name\":\"execute_operation\",\"times\":1}}],\"id\":\"00000158-0000-4000-8000-000000000120\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000021",
+            "tableData": {
+                "case_id": "00000158-0000-4000-8000-000000000119",
+                "created_at": "2026-12-22 12:34:56",
+                "expectations": [
+                    {
+                        "kind": "contains",
+                        "value": "docs/ü.md"
+                    },
+                    {
+                        "kind": "tool_called",
+                        "value": {
+                            "name": "execute_operation",
+                            "times": 1
+                        }
+                    }
+                ],
+                "expected_behavior": "Answers with the path docs/ü.md",
+                "given": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "id": "00000158-0000-4000-8000-000000000120",
+                "updated_at": "2026-12-22 12:34:56",
+                "version_number": 1
+            },
+            "tableName": "eval_case_versions"
+        },
+        "ClarionApp\\LlmClient\\Models\\EvalSuite": {
+            "attributes": {
+                "agent_identifier": "fixture-agent/v3",
+                "name": "Fixture suite ✓"
+            },
+            "casts": {
+                "deleted_at": "datetime"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000118",
+            "name": "EvalSuite",
+            "publishedJson": "{\"tableName\":\"eval_suites\",\"tableData\":{\"name\":\"Fixture suite \\u2713\",\"agent_identifier\":\"fixture-agent\\/v3\",\"id\":\"00000158-0000-4000-8000-000000000118\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000019",
+            "tableData": {
+                "agent_identifier": "fixture-agent/v3",
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000118",
+                "name": "Fixture suite ✓",
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "tableName": "eval_suites"
+        },
+        "ClarionApp\\LlmClient\\Models\\FeedbackExtractionLog": {
+            "attributes": {
+                "confidence_score": 85,
+                "declarative_memory_id": "00000158-0000-4000-8000-000000000114",
+                "llm_call_id": "00000158-0000-4000-8000-000000000302",
+                "outcome": "proposed",
+                "pattern_key": "tone.formal",
+                "signal_ids": [
+                    "00000158-0000-4000-8000-000000000115"
+                ],
+                "signals_count": 3,
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "confidence_score": "integer",
+                "deleted_at": "datetime",
+                "signal_ids": "array",
+                "signals_count": "integer"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000116",
+            "name": "FeedbackExtractionLog",
+            "publishedJson": "{\"tableName\":\"feedback_extraction_log\",\"tableData\":{\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"declarative_memory_id\":\"00000158-0000-4000-8000-000000000114\",\"pattern_key\":\"tone.formal\",\"signals_count\":3,\"signal_ids\":[\"00000158-0000-4000-8000-000000000115\"],\"confidence_score\":85,\"outcome\":\"proposed\",\"llm_call_id\":\"00000158-0000-4000-8000-000000000302\",\"id\":\"00000158-0000-4000-8000-000000000116\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000017",
+            "tableData": {
+                "confidence_score": 85,
+                "created_at": "2026-12-22 12:34:56",
+                "declarative_memory_id": "00000158-0000-4000-8000-000000000114",
+                "id": "00000158-0000-4000-8000-000000000116",
+                "llm_call_id": "00000158-0000-4000-8000-000000000302",
+                "outcome": "proposed",
+                "pattern_key": "tone.formal",
+                "signal_ids": [
+                    "00000158-0000-4000-8000-000000000115"
+                ],
+                "signals_count": 3,
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "tableName": "feedback_extraction_log"
+        },
+        "ClarionApp\\LlmClient\\Models\\FeedbackOptOut": {
+            "attributes": {
+                "pattern_key": "tone.casual",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "deleted_at": "datetime"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000117",
+            "name": "FeedbackOptOut",
+            "publishedJson": "{\"tableName\":\"feedback_opt_outs\",\"tableData\":{\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"pattern_key\":\"tone.casual\",\"id\":\"00000158-0000-4000-8000-000000000117\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000018",
+            "tableData": {
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000117",
+                "pattern_key": "tone.casual",
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "tableName": "feedback_opt_outs"
+        },
+        "ClarionApp\\LlmClient\\Models\\FeedbackSignal": {
+            "attributes": {
+                "conversation_id": "00000158-0000-4000-8000-000000000111",
+                "pattern_key": "tone.formal",
+                "processed_at": "2026-12-22 12:34:00.000123",
+                "raw_context": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "signal_type": "correction",
+                "source_event_id": "00000158-0000-4000-8000-000000000301",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "processed_at": "datetime"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000115",
+            "name": "FeedbackSignal",
+            "publishedJson": "{\"tableName\":\"feedback_signals\",\"tableData\":{\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"source_event_id\":\"00000158-0000-4000-8000-000000000301\",\"conversation_id\":\"00000158-0000-4000-8000-000000000111\",\"signal_type\":\"correction\",\"pattern_key\":\"tone.formal\",\"raw_context\":\"Fixture text: \\u201cquotes\\u201d, \\u00fcn\\u00efcode \\u2713, a\\/slash and a \\\\backslash\",\"processed_at\":\"2026-12-22 12:34:00\",\"id\":\"00000158-0000-4000-8000-000000000115\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000016",
+            "tableData": {
+                "conversation_id": "00000158-0000-4000-8000-000000000111",
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000115",
+                "pattern_key": "tone.formal",
+                "processed_at": "2026-12-22 12:34:00",
+                "raw_context": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "signal_type": "correction",
+                "source_event_id": "00000158-0000-4000-8000-000000000301",
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "tableName": "feedback_signals"
+        },
+        "ClarionApp\\LlmClient\\Models\\LanguageModel": {
+            "attributes": {
+                "name": "fixture-model/large",
+                "server_id": "00000158-0000-4000-8000-000000000101"
+            },
+            "casts": {
+                "deleted_at": "datetime"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000102",
+            "name": "LanguageModel",
+            "publishedJson": "{\"tableName\":\"language_models\",\"tableData\":{\"name\":\"fixture-model\\/large\",\"server_id\":\"00000158-0000-4000-8000-000000000101\",\"id\":\"00000158-0000-4000-8000-000000000102\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000003",
+            "tableData": {
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000102",
+                "name": "fixture-model/large",
+                "server_id": "00000158-0000-4000-8000-000000000101",
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "tableName": "language_models"
+        },
+        "ClarionApp\\LlmClient\\Models\\McpClientServer": {
+            "attributes": {
+                "args": [
+                    "--root",
+                    "/srv/ü",
+                    {
+                        "nested": true
+                    }
+                ],
+                "command": null,
+                "name": "Fixture tools ✓",
+                "transport": "streamable_http",
+                "url": "https://tools.example.test/mcp?x=ü&y=a/b",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "args": "array",
+                "credential": "encrypted",
+                "deleted_at": "datetime",
+                "transport": "enum accessor"
+            },
+            "hiddenEncrypted": [
+                "credential"
+            ],
+            "id": "00000158-0000-4000-8000-000000000121",
+            "name": "McpClientServer",
+            "publishedJson": "{\"tableName\":\"mcp_client_servers\",\"tableData\":{\"name\":\"Fixture tools \\u2713\",\"transport\":\"streamable_http\",\"url\":\"https:\\/\\/tools.example.test\\/mcp?x=\\u00fc&y=a\\/b\",\"command\":null,\"args\":[\"--root\",\"\\/srv\\/\\u00fc\",{\"nested\":true}],\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"id\":\"00000158-0000-4000-8000-000000000121\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000022",
+            "tableData": {
+                "args": [
+                    "--root",
+                    "/srv/ü",
+                    {
+                        "nested": true
+                    }
+                ],
+                "command": null,
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000121",
+                "name": "Fixture tools ✓",
+                "transport": "streamable_http",
+                "updated_at": "2026-12-22 12:34:56",
+                "url": "https://tools.example.test/mcp?x=ü&y=a/b",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "tableName": "mcp_client_servers"
+        },
+        "ClarionApp\\LlmClient\\Models\\Message": {
+            "attributes": {
+                "agent_id": "00000158-0000-4000-8000-000000000104",
+                "agent_version_id": "00000158-0000-4000-8000-000000000105",
+                "content": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "conversation_id": "00000158-0000-4000-8000-000000000111",
+                "responseTime": 1234,
+                "role": "assistant",
+                "run_id": null,
+                "tool_data": {
+                    "kind": "tool_result",
+                    "nested": {
+                        "empty": [],
+                        "list": [
+                            1,
+                            2.5,
+                            true,
+                            null,
+                            "ä/ö"
+                        ],
+                        "map": {
+                            "a/b": "c\\d"
+                        }
+                    },
+                    "path": "/api/clarion-app/notes/ü"
+                },
+                "user": "Fixture Owner"
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "tool_data": "array"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000112",
+            "name": "Message",
+            "publishedJson": "{\"tableName\":\"messages\",\"tableData\":{\"conversation_id\":\"00000158-0000-4000-8000-000000000111\",\"role\":\"assistant\",\"content\":\"Fixture text: \\u201cquotes\\u201d, \\u00fcn\\u00efcode \\u2713, a\\/slash and a \\\\backslash\",\"user\":\"Fixture Owner\",\"responseTime\":1234,\"tool_data\":{\"kind\":\"tool_result\",\"path\":\"\\/api\\/clarion-app\\/notes\\/\\u00fc\",\"nested\":{\"list\":[1,2.5,true,null,\"\\u00e4\\/\\u00f6\"],\"empty\":[],\"map\":{\"a\\/b\":\"c\\\\d\"}}},\"agent_id\":\"00000158-0000-4000-8000-000000000104\",\"agent_version_id\":\"00000158-0000-4000-8000-000000000105\",\"run_id\":null,\"id\":\"00000158-0000-4000-8000-000000000112\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000013",
+            "tableData": {
+                "agent_id": "00000158-0000-4000-8000-000000000104",
+                "agent_version_id": "00000158-0000-4000-8000-000000000105",
+                "content": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "conversation_id": "00000158-0000-4000-8000-000000000111",
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000112",
+                "responseTime": 1234,
+                "role": "assistant",
+                "run_id": null,
+                "tool_data": {
+                    "kind": "tool_result",
+                    "nested": {
+                        "empty": [],
+                        "list": [
+                            1,
+                            2.5,
+                            true,
+                            null,
+                            "ä/ö"
+                        ],
+                        "map": {
+                            "a/b": "c\\d"
+                        }
+                    },
+                    "path": "/api/clarion-app/notes/ü"
+                },
+                "updated_at": "2026-12-22 12:34:56",
+                "user": "Fixture Owner"
+            },
+            "tableName": "messages"
+        },
+        "ClarionApp\\LlmClient\\Models\\ModelPrice": {
+            "attributes": {
+                "effective_from": "2026-01-01 00:00:00.000000",
+                "effective_until": "2026-12-31 23:59:59.999999",
+                "fresh_input_rate": "0.00000300",
+                "model": "fixture-model/large",
+                "output_rate": "15.5",
+                "provider_type": "anthropic",
+                "reused_input_rate": "0.0000003"
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "effective_from": "datetime",
+                "effective_until": "datetime",
+                "fresh_input_rate": "ClarionApp\\LlmClient\\Casts\\PlainDecimalCast:8",
+                "output_rate": "ClarionApp\\LlmClient\\Casts\\PlainDecimalCast:8",
+                "reused_input_rate": "ClarionApp\\LlmClient\\Casts\\PlainDecimalCast:8"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000122",
+            "name": "ModelPrice",
+            "publishedJson": "{\"tableName\":\"model_prices\",\"tableData\":{\"provider_type\":\"anthropic\",\"model\":\"fixture-model\\/large\",\"reused_input_rate\":\"0.00000030\",\"fresh_input_rate\":\"0.00000300\",\"output_rate\":\"15.50000000\",\"effective_from\":\"2026-01-01 00:00:00\",\"effective_until\":\"2026-12-31 23:59:59\",\"id\":\"00000158-0000-4000-8000-000000000122\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000023",
+            "tableData": {
+                "created_at": "2026-12-22 12:34:56",
+                "effective_from": "2026-01-01 00:00:00",
+                "effective_until": "2026-12-31 23:59:59",
+                "fresh_input_rate": "0.00000300",
+                "id": "00000158-0000-4000-8000-000000000122",
+                "model": "fixture-model/large",
+                "output_rate": "15.50000000",
+                "provider_type": "anthropic",
+                "reused_input_rate": "0.00000030",
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "tableName": "model_prices"
+        },
+        "ClarionApp\\LlmClient\\Models\\RateLimit": {
+            "attributes": {
+                "max_requests": 120,
+                "scope_id": "00000158-0000-4000-8000-000000000001",
+                "scope_type": "user",
+                "waived": false,
+                "window_seconds": 3600
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "max_requests": "integer",
+                "waived": "boolean",
+                "window_seconds": "integer"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000124",
+            "name": "RateLimit",
+            "publishedJson": "{\"tableName\":\"rate_limits\",\"tableData\":{\"scope_type\":\"user\",\"scope_id\":\"00000158-0000-4000-8000-000000000001\",\"max_requests\":120,\"window_seconds\":3600,\"waived\":false,\"id\":\"00000158-0000-4000-8000-000000000124\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000025",
+            "tableData": {
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000124",
+                "max_requests": 120,
+                "scope_id": "00000158-0000-4000-8000-000000000001",
+                "scope_type": "user",
+                "updated_at": "2026-12-22 12:34:56",
+                "waived": false,
+                "window_seconds": 3600
+            },
+            "tableName": "rate_limits"
+        },
+        "ClarionApp\\LlmClient\\Models\\ReductionStep": {
+            "attributes": {
+                "axis": "spend",
+                "enabled": true,
+                "history_budget_ratio": "0.5000",
+                "substitute_model": "fixture-model/small",
+                "substitute_server_id": "00000158-0000-4000-8000-000000000101",
+                "threshold_ratio": "0.75",
+                "withheld_tools": [
+                    "web_search",
+                    "code/exec"
+                ]
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "enabled": "boolean",
+                "history_budget_ratio": "ClarionApp\\LlmClient\\Casts\\PlainDecimalCast:4",
+                "threshold_ratio": "ClarionApp\\LlmClient\\Casts\\PlainDecimalCast:4",
+                "withheld_tools": "array"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000123",
+            "name": "ReductionStep",
+            "publishedJson": "{\"tableName\":\"reduction_steps\",\"tableData\":{\"axis\":\"spend\",\"threshold_ratio\":\"0.7500\",\"substitute_model\":\"fixture-model\\/small\",\"substitute_server_id\":\"00000158-0000-4000-8000-000000000101\",\"withheld_tools\":[\"web_search\",\"code\\/exec\"],\"history_budget_ratio\":\"0.5000\",\"enabled\":true,\"id\":\"00000158-0000-4000-8000-000000000123\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000024",
+            "tableData": {
+                "axis": "spend",
+                "created_at": "2026-12-22 12:34:56",
+                "enabled": true,
+                "history_budget_ratio": "0.5000",
+                "id": "00000158-0000-4000-8000-000000000123",
+                "substitute_model": "fixture-model/small",
+                "substitute_server_id": "00000158-0000-4000-8000-000000000101",
+                "threshold_ratio": "0.7500",
+                "updated_at": "2026-12-22 12:34:56",
+                "withheld_tools": [
+                    "web_search",
+                    "code/exec"
+                ]
+            },
+            "tableName": "reduction_steps"
+        },
+        "ClarionApp\\LlmClient\\Models\\RoleAssignment": {
+            "attributes": {
+                "model": "fixture-model/large",
+                "role": "judge",
+                "server_id": "00000158-0000-4000-8000-000000000101",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "role": "enum accessor"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000103",
+            "name": "RoleAssignment",
+            "publishedJson": "{\"tableName\":\"llm_role_assignments\",\"tableData\":{\"role\":\"judge\",\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"server_id\":\"00000158-0000-4000-8000-000000000101\",\"model\":\"fixture-model\\/large\",\"id\":\"00000158-0000-4000-8000-000000000103\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000004",
+            "tableData": {
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000103",
+                "model": "fixture-model/large",
+                "role": "judge",
+                "server_id": "00000158-0000-4000-8000-000000000101",
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "tableName": "llm_role_assignments"
+        },
+        "ClarionApp\\LlmClient\\Models\\SchedulerTrigger": {
+            "attributes": {
+                "agent_id": "00000158-0000-4000-8000-000000000104",
+                "condition_comparator": "contains",
+                "condition_operation_id": "llmClient.agents.index",
+                "condition_path": "data/0/name",
+                "condition_value": "ü/ä",
+                "defined_work": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "is_active": true,
+                "kind": "condition",
+                "last_condition_state": false,
+                "last_evaluated_at": "2026-12-22 11:59:59.999999",
+                "name": "Fixture trigger ✓",
+                "retry_limit": 3,
+                "schedule_expression": "*/15 * * * *",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "is_active": "boolean",
+                "last_condition_state": "boolean",
+                "last_evaluated_at": "datetime",
+                "retry_limit": "integer"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000110",
+            "name": "SchedulerTrigger",
+            "publishedJson": "{\"tableName\":\"scheduler_triggers\",\"tableData\":{\"user_id\":\"00000158-0000-4000-8000-000000000001\",\"agent_id\":\"00000158-0000-4000-8000-000000000104\",\"name\":\"Fixture trigger \\u2713\",\"kind\":\"condition\",\"schedule_expression\":\"*\\/15 * * * *\",\"condition_operation_id\":\"llmClient.agents.index\",\"condition_path\":\"data\\/0\\/name\",\"condition_comparator\":\"contains\",\"condition_value\":\"\\u00fc\\/\\u00e4\",\"last_condition_state\":false,\"last_evaluated_at\":\"2026-12-22 11:59:59\",\"defined_work\":\"Fixture text: \\u201cquotes\\u201d, \\u00fcn\\u00efcode \\u2713, a\\/slash and a \\\\backslash\",\"retry_limit\":3,\"is_active\":true,\"id\":\"00000158-0000-4000-8000-000000000110\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000011",
+            "tableData": {
+                "agent_id": "00000158-0000-4000-8000-000000000104",
+                "condition_comparator": "contains",
+                "condition_operation_id": "llmClient.agents.index",
+                "condition_path": "data/0/name",
+                "condition_value": "ü/ä",
+                "created_at": "2026-12-22 12:34:56",
+                "defined_work": "Fixture text: “quotes”, ünïcode ✓, a/slash and a \\backslash",
+                "id": "00000158-0000-4000-8000-000000000110",
+                "is_active": true,
+                "kind": "condition",
+                "last_condition_state": false,
+                "last_evaluated_at": "2026-12-22 11:59:59",
+                "name": "Fixture trigger ✓",
+                "retry_limit": 3,
+                "schedule_expression": "*/15 * * * *",
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "tableName": "scheduler_triggers"
+        },
+        "ClarionApp\\LlmClient\\Models\\Server": {
+            "attributes": {
+                "name": "Fixture server ✓",
+                "provider_type": "anthropic",
+                "server_url": "https://models.example.test/v1/chat/completions"
+            },
+            "casts": {
+                "deleted_at": "datetime",
+                "provider_type": "enum accessor",
+                "token": "encrypted"
+            },
+            "hiddenEncrypted": [
+                "token"
+            ],
+            "id": "00000158-0000-4000-8000-000000000101",
+            "name": "Server",
+            "publishedJson": "{\"tableName\":\"llm_servers\",\"tableData\":{\"name\":\"Fixture server \\u2713\",\"server_url\":\"https:\\/\\/models.example.test\\/v1\\/chat\\/completions\",\"provider_type\":\"anthropic\",\"id\":\"00000158-0000-4000-8000-000000000101\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000002",
+            "tableData": {
+                "created_at": "2026-12-22 12:34:56",
+                "id": "00000158-0000-4000-8000-000000000101",
+                "name": "Fixture server ✓",
+                "provider_type": "anthropic",
+                "server_url": "https://models.example.test/v1/chat/completions",
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "tableName": "llm_servers"
+        },
+        "ClarionApp\\LlmClient\\Models\\SpendingCeiling": {
+            "attributes": {
+                "amount": "25.5",
+                "approach_threshold": "0.8",
+                "enforcement_mode": "block",
+                "period_type": "month",
+                "scope_id": "00000158-0000-4000-8000-000000000001",
+                "scope_type": "user",
+                "waived": false
+            },
+            "casts": {
+                "amount": "ClarionApp\\LlmClient\\Casts\\PlainDecimalCast:10",
+                "approach_threshold": "ClarionApp\\LlmClient\\Casts\\PlainDecimalCast:4",
+                "deleted_at": "datetime",
+                "waived": "boolean"
+            },
+            "hiddenEncrypted": [],
+            "id": "00000158-0000-4000-8000-000000000125",
+            "name": "SpendingCeiling",
+            "publishedJson": "{\"tableName\":\"spending_ceilings\",\"tableData\":{\"scope_type\":\"user\",\"scope_id\":\"00000158-0000-4000-8000-000000000001\",\"amount\":\"25.5000000000\",\"period_type\":\"month\",\"enforcement_mode\":\"block\",\"approach_threshold\":\"0.8000\",\"waived\":false,\"id\":\"00000158-0000-4000-8000-000000000125\",\"updated_at\":\"2026-12-22 12:34:56\",\"created_at\":\"2026-12-22 12:34:56\"}}",
+            "stream": "5743ea30-0158-4000-8000-000000000026",
+            "tableData": {
+                "amount": "25.5000000000",
+                "approach_threshold": "0.8000",
+                "created_at": "2026-12-22 12:34:56",
+                "enforcement_mode": "block",
+                "id": "00000158-0000-4000-8000-000000000125",
+                "period_type": "month",
+                "scope_id": "00000158-0000-4000-8000-000000000001",
+                "scope_type": "user",
+                "updated_at": "2026-12-22 12:34:56",
+                "waived": false
+            },
+            "tableName": "spending_ceilings"
+        }
+    },
+    "parents": {
+        "note": "Users the rows point at, made with replication off; insert them first.",
+        "rows": [
+            {
+                "kind": null,
+                "row": {
+                    "created_at": "2026-12-22 12:34:56",
+                    "deleted_at": null,
+                    "email": "fixture-owner@example.test",
+                    "email_verified_at": null,
+                    "id": "00000158-0000-4000-8000-000000000001",
+                    "name": "Fixture Owner",
+                    "password": "$2y$04$fixturefixturefixturefixtureOu5u2Yf7yJm3bQe1sQ8o2u5c1G",
+                    "remember_token": null,
+                    "updated_at": "2026-12-22 12:34:56"
+                },
+                "table": "users"
+            },
+            {
+                "kind": null,
+                "row": {
+                    "created_at": "2026-12-22 12:34:56",
+                    "deleted_at": null,
+                    "email": "fixture-recipient@example.test",
+                    "email_verified_at": null,
+                    "id": "00000158-0000-4000-8000-000000000002",
+                    "name": "Fixture Recipient",
+                    "password": "$2y$04$fixturefixturefixturefixtureOu5u2Yf7yJm3bQe1sQ8o2u5c1G",
+                    "remember_token": null,
+                    "updated_at": "2026-12-22 12:34:56"
+                },
+                "table": "users"
+            }
+        ]
+    },
+    "streams": {
+        "ClarionApp\\Backend\\Models\\User": "5743ea30-0158-4000-8000-000000000001",
+        "ClarionApp\\LlmClient\\Models\\Agent": "5743ea30-0158-4000-8000-000000000005",
+        "ClarionApp\\LlmClient\\Models\\AgentHelperAssignment": "5743ea30-0158-4000-8000-000000000007",
+        "ClarionApp\\LlmClient\\Models\\AgentShareGrant": "5743ea30-0158-4000-8000-000000000008",
+        "ClarionApp\\LlmClient\\Models\\AgentVersion": "5743ea30-0158-4000-8000-000000000006",
+        "ClarionApp\\LlmClient\\Models\\CapabilityOffering": "5743ea30-0158-4000-8000-000000000009",
+        "ClarionApp\\LlmClient\\Models\\CodingProject": "5743ea30-0158-4000-8000-000000000010",
+        "ClarionApp\\LlmClient\\Models\\Conversation": "5743ea30-0158-4000-8000-000000000012",
+        "ClarionApp\\LlmClient\\Models\\ConversationWorkCeiling": "5743ea30-0158-4000-8000-000000000027",
+        "ClarionApp\\LlmClient\\Models\\DeclarativeMemory": "5743ea30-0158-4000-8000-000000000015",
+        "ClarionApp\\LlmClient\\Models\\EpisodicMemory": "5743ea30-0158-4000-8000-000000000014",
+        "ClarionApp\\LlmClient\\Models\\EvalCase": "5743ea30-0158-4000-8000-000000000020",
+        "ClarionApp\\LlmClient\\Models\\EvalCaseVersion": "5743ea30-0158-4000-8000-000000000021",
+        "ClarionApp\\LlmClient\\Models\\EvalSuite": "5743ea30-0158-4000-8000-000000000019",
+        "ClarionApp\\LlmClient\\Models\\FeedbackExtractionLog": "5743ea30-0158-4000-8000-000000000017",
+        "ClarionApp\\LlmClient\\Models\\FeedbackOptOut": "5743ea30-0158-4000-8000-000000000018",
+        "ClarionApp\\LlmClient\\Models\\FeedbackSignal": "5743ea30-0158-4000-8000-000000000016",
+        "ClarionApp\\LlmClient\\Models\\LanguageModel": "5743ea30-0158-4000-8000-000000000003",
+        "ClarionApp\\LlmClient\\Models\\McpClientServer": "5743ea30-0158-4000-8000-000000000022",
+        "ClarionApp\\LlmClient\\Models\\Message": "5743ea30-0158-4000-8000-000000000013",
+        "ClarionApp\\LlmClient\\Models\\ModelPrice": "5743ea30-0158-4000-8000-000000000023",
+        "ClarionApp\\LlmClient\\Models\\RateLimit": "5743ea30-0158-4000-8000-000000000025",
+        "ClarionApp\\LlmClient\\Models\\ReductionStep": "5743ea30-0158-4000-8000-000000000024",
+        "ClarionApp\\LlmClient\\Models\\RoleAssignment": "5743ea30-0158-4000-8000-000000000004",
+        "ClarionApp\\LlmClient\\Models\\SchedulerTrigger": "5743ea30-0158-4000-8000-000000000011",
+        "ClarionApp\\LlmClient\\Models\\Server": "5743ea30-0158-4000-8000-000000000002",
+        "ClarionApp\\LlmClient\\Models\\SpendingCeiling": "5743ea30-0158-4000-8000-000000000026"
+    }
+}

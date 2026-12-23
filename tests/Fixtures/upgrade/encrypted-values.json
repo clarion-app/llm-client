@@ -1,0 +1,99 @@
+{
+    "app_key": "base64:bGxtLWNsaWVudC11cGdyYWRlLWZpeHR1cmUta2V5ISE=",
+    "capture_instant": "2026-12-22 12:34:56.123456",
+    "capture_instant_timezone": "UTC",
+    "captured_on": {
+        "laravel": "11.54.0",
+        "php": "8.6.0"
+    },
+    "cipher": "AES-256-CBC",
+    "columns": [
+        {
+            "ciphertext": "eyJpdiI6Ii9yUy80T0loVUJLdWRZUjhTR1NMd1E9PSIsInZhbHVlIjoiZzMvR0k0ZTZ2d1k0U3hFeTZlUElTd0d0bHlkWU5CRkczMThlSUdZbE4xZz0iLCJtYWMiOiJkNTIyODljMzc0YmY4N2U5MjIwZTliYzkwZDlkMWFkYTkwYjBmNTkzN2ZjZmIyZjIwMjU1NTg4NGYwYjhkZGFkIiwidGFnIjoiIn0=",
+            "class": "ClarionApp\\LlmClient\\Models\\Server",
+            "column": "token",
+            "plaintext": "sk-fixture/token-ü-0158",
+            "replicated": true,
+            "row": {
+                "created_at": "2026-12-22 12:34:56",
+                "deleted_at": null,
+                "id": "00000158-0000-4000-8000-000000000101",
+                "name": "Fixture server",
+                "provider_type": "openai",
+                "server_url": "https://models.example.test/v1/chat/completions",
+                "token": "eyJpdiI6Ii9yUy80T0loVUJLdWRZUjhTR1NMd1E9PSIsInZhbHVlIjoiZzMvR0k0ZTZ2d1k0U3hFeTZlUElTd0d0bHlkWU5CRkczMThlSUdZbE4xZz0iLCJtYWMiOiJkNTIyODljMzc0YmY4N2U5MjIwZTliYzkwZDlkMWFkYTkwYjBmNTkzN2ZjZmIyZjIwMjU1NTg4NGYwYjhkZGFkIiwidGFnIjoiIn0=",
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "table": "llm_servers"
+        },
+        {
+            "ciphertext": "eyJpdiI6ImJ2RTJ1ZDVQb0dwQ2NkSS9lYnBEcmc9PSIsInZhbHVlIjoiMG9rWERsZXRKWE04WTdyVEFQd3FKTXJRL3hNM0lxRklFc3BxRGJETkN5MD0iLCJtYWMiOiI5YmVhMDkxY2EwMmNkYzUzODM2MzAxMTc0MmE2NGFmNmUyNzJmMmI1MTE2OGVhYzdjYjU5MGIzYzlkMzdkOTc4IiwidGFnIjoiIn0=",
+            "class": "ClarionApp\\LlmClient\\Models\\McpClientServer",
+            "column": "credential",
+            "plaintext": "Bearer fixture/cred-é-0158",
+            "replicated": true,
+            "row": {
+                "args": "[]",
+                "command": null,
+                "created_at": "2026-12-22 12:34:56",
+                "credential": "eyJpdiI6ImJ2RTJ1ZDVQb0dwQ2NkSS9lYnBEcmc9PSIsInZhbHVlIjoiMG9rWERsZXRKWE04WTdyVEFQd3FKTXJRL3hNM0lxRklFc3BxRGJETkN5MD0iLCJtYWMiOiI5YmVhMDkxY2EwMmNkYzUzODM2MzAxMTc0MmE2NGFmNmUyNzJmMmI1MTE2OGVhYzdjYjU5MGIzYzlkMzdkOTc4IiwidGFnIjoiIn0=",
+                "deleted_at": null,
+                "id": "00000158-0000-4000-8000-000000000121",
+                "name": "Fixture tools",
+                "transport": "streamable_http",
+                "updated_at": "2026-12-22 12:34:56",
+                "url": "https://tools.example.test/mcp",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "table": "mcp_client_servers"
+        },
+        {
+            "ciphertext": "eyJpdiI6IjFUcFFlWEFiNUZvNUxUNHJnM21US1E9PSIsInZhbHVlIjoiZ2c2TUlCV0p4M3hBZWlWMGNuTXduV3FIb0UvUFFyOEQwekhSdW5va21mbz0iLCJtYWMiOiJiNWRlYjM2MzQyOWY1ZDZiNTdhNjY0YWQ3ZDRiZDhjNjM2MzFjYjg2NzNjMWEwNGQ0MGNjM2E2ODdiMDhhZDZkIiwidGFnIjoiIn0=",
+            "class": "ClarionApp\\LlmClient\\Models\\McpClientConnectionTest",
+            "column": "credential",
+            "plaintext": "fixture/connection-test-ß-0158",
+            "replicated": false,
+            "row": {
+                "args": "[]",
+                "command": null,
+                "created_at": "2026-12-22 12:34:56",
+                "credential": "eyJpdiI6IjFUcFFlWEFiNUZvNUxUNHJnM21US1E9PSIsInZhbHVlIjoiZ2c2TUlCV0p4M3hBZWlWMGNuTXduV3FIb0UvUFFyOEQwekhSdW5va21mbz0iLCJtYWMiOiJiNWRlYjM2MzQyOWY1ZDZiNTdhNjY0YWQ3ZDRiZDhjNjM2MzFjYjg2NzNjMWEwNGQ0MGNjM2E2ODdiMDhhZDZkIiwidGFnIjoiIn0=",
+                "failure_category": null,
+                "finished_at": "2026-12-22 12:34:56",
+                "id": "c5a0ab8a-34c5-4b43-a60a-c2c92fc2fe89",
+                "message": null,
+                "started_at": "2026-12-22 12:34:53",
+                "status": "passed",
+                "tool_count": 4,
+                "transport": "streamable_http",
+                "updated_at": "2026-12-22 12:34:56",
+                "url": "https://tools.example.test/mcp",
+                "user_id": "00000158-0000-4000-8000-000000000001"
+            },
+            "table": "mcp_client_connection_tests"
+        }
+    ],
+    "insert_order": [
+        "users",
+        "llm_servers",
+        "mcp_client_servers",
+        "mcp_client_connection_tests"
+    ],
+    "parents": [
+        {
+            "kind": null,
+            "row": {
+                "created_at": "2026-12-22 12:34:56",
+                "deleted_at": null,
+                "email": "fixture-owner@example.test",
+                "email_verified_at": null,
+                "id": "00000158-0000-4000-8000-000000000001",
+                "name": "Fixture Owner",
+                "password": "$2y$04$fixturefixturefixturefixtureOu5u2Yf7yJm3bQe1sQ8o2u5c1G",
+                "remember_token": null,
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "table": "users"
+        }
+    ]
+}
