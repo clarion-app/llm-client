@@ -1,0 +1,307 @@
+{
+    "capture_instant": "2026-12-22 12:34:56.123456",
+    "capture_instant_timezone": "UTC",
+    "captured_on": {
+        "laravel": "11.54.0",
+        "php": "8.6.0"
+    },
+    "conversation_id": "428c843d-dfa1-4d0b-931b-7b9fc9b93676",
+    "insert_order": [
+        "users",
+        "conversations",
+        "agent_runs",
+        "mcp_sessions",
+        "mcp_confirmation_tokens",
+        "agent_run_resume_events",
+        "agent_run_status_messages"
+    ],
+    "kinds": {
+        "AgentRunResumeEvent": {
+            "class": "ClarionApp\\LlmClient\\Models\\AgentRunResumeEvent",
+            "ids": [
+                {
+                    "comb_time": "2026-12-23 02:09:05.694200",
+                    "id": "a386c1ee-5dcc-4961-a3b7-76f475dccf2b",
+                    "made_at": "2026-12-23 02:09:05.695760"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.705650",
+                    "id": "a386c1ee-6245-4ba9-9857-d0d7a67e0910",
+                    "made_at": "2026-12-23 02:09:05.705672"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.706820",
+                    "id": "a386c1ee-62ba-4353-ae32-ee534a7fd113",
+                    "made_at": "2026-12-23 02:09:05.706842"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.708010",
+                    "id": "a386c1ee-6331-4e49-9043-7cd77c590e30",
+                    "made_at": "2026-12-23 02:09:05.708033"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.709200",
+                    "id": "a386c1ee-63a8-4e9d-9bb1-66b357ac0684",
+                    "made_at": "2026-12-23 02:09:05.709218"
+                }
+            ],
+            "row_id": "a386c1ee-6efd-4170-b683-804f1a84368a",
+            "table": "agent_run_resume_events"
+        },
+        "AgentRunStatusMessage": {
+            "class": "ClarionApp\\LlmClient\\Models\\AgentRunStatusMessage",
+            "ids": [
+                {
+                    "comb_time": "2026-12-23 02:09:05.710520",
+                    "id": "a386c1ee-642c-4b06-a2e6-82f7faa8f709",
+                    "made_at": "2026-12-23 02:09:05.710544"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.711720",
+                    "id": "a386c1ee-64a4-405c-92d8-fe521f7fd283",
+                    "made_at": "2026-12-23 02:09:05.711735"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.712890",
+                    "id": "a386c1ee-6519-4747-88a3-3892c60cd38e",
+                    "made_at": "2026-12-23 02:09:05.712906"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.714060",
+                    "id": "a386c1ee-658e-47f5-aae3-fd42bf06afcd",
+                    "made_at": "2026-12-23 02:09:05.714077"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.715230",
+                    "id": "a386c1ee-6603-4559-b9a0-31c4faa4a551",
+                    "made_at": "2026-12-23 02:09:05.715249"
+                }
+            ],
+            "row_id": "a386c1ee-71b7-4bf6-88d5-253515efb871",
+            "table": "agent_run_status_messages"
+        },
+        "McpConfirmationToken": {
+            "class": "ClarionApp\\LlmClient\\Models\\McpConfirmationToken",
+            "ids": [
+                {
+                    "comb_time": "2026-12-23 02:09:05.716520",
+                    "id": "a386c1ee-6684-456e-b6a0-74151ec7c0d5",
+                    "made_at": "2026-12-23 02:09:05.716542"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.717710",
+                    "id": "a386c1ee-66fb-4adb-a486-40a00f7ce1b1",
+                    "made_at": "2026-12-23 02:09:05.717726"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.718880",
+                    "id": "a386c1ee-6770-46e8-96fa-f9776117a16c",
+                    "made_at": "2026-12-23 02:09:05.718897"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.720050",
+                    "id": "a386c1ee-67e5-4e85-825c-ed31be1f4fa8",
+                    "made_at": "2026-12-23 02:09:05.720066"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.721210",
+                    "id": "a386c1ee-6859-4b82-bb93-5bc12d105dc2",
+                    "made_at": "2026-12-23 02:09:05.721241"
+                }
+            ],
+            "row_id": "a386c1ee-6ec5-44ff-820d-603b4315d3ab",
+            "table": "mcp_confirmation_tokens"
+        },
+        "McpSession": {
+            "class": "ClarionApp\\LlmClient\\Models\\McpSession",
+            "ids": [
+                {
+                    "comb_time": "2026-12-23 02:09:05.722500",
+                    "id": "a386c1ee-68da-451f-aa4a-053c279d389a",
+                    "made_at": "2026-12-23 02:09:05.722522"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.723680",
+                    "id": "a386c1ee-6950-4865-89d3-6a70400a9c33",
+                    "made_at": "2026-12-23 02:09:05.723698"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.724840",
+                    "id": "a386c1ee-69c4-4ea6-ba20-c34ee9821368",
+                    "made_at": "2026-12-23 02:09:05.724855"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.726010",
+                    "id": "a386c1ee-6a39-443d-a58d-7c0c47a2d72d",
+                    "made_at": "2026-12-23 02:09:05.726028"
+                },
+                {
+                    "comb_time": "2026-12-23 02:09:05.727190",
+                    "id": "a386c1ee-6aaf-46ab-adcc-13464ea6f257",
+                    "made_at": "2026-12-23 02:09:05.727208"
+                }
+            ],
+            "row_id": "a386c1ee-6e8a-4647-89e3-076cb808f8a4",
+            "table": "mcp_sessions"
+        }
+    },
+    "rows": [
+        {
+            "kind": null,
+            "row": {
+                "created_at": "2026-12-22 12:34:56",
+                "deleted_at": null,
+                "email": "fixture-user@example.test",
+                "email_verified_at": null,
+                "id": "205ec641-fc1d-427d-af79-ff124238daf6",
+                "name": "Fixture User",
+                "password": "$2y$04$fixturefixturefixturefixtureOu5u2Yf7yJm3bQe1sQ8o2u5c1G",
+                "remember_token": null,
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "table": "users"
+        },
+        {
+            "kind": null,
+            "row": {
+                "active_task_budget_id": null,
+                "agent_id": null,
+                "agent_version_id": null,
+                "channel": "telegram",
+                "character": null,
+                "coding_project_id": null,
+                "created_at": "2026-12-22 12:34:56",
+                "deleted_at": null,
+                "ended_at": null,
+                "id": "428c843d-dfa1-4d0b-931b-7b9fc9b93676",
+                "is_processing": 0,
+                "model": null,
+                "provider_override": null,
+                "routing_disclosed_at": null,
+                "routing_reason": null,
+                "scheduler_trigger_id": null,
+                "server_id": null,
+                "title": "Fixture conversation",
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "205ec641-fc1d-427d-af79-ff124238daf6"
+            },
+            "table": "conversations"
+        },
+        {
+            "kind": null,
+            "row": {
+                "agent_id": null,
+                "cancelled_at": null,
+                "checkpoint_version": null,
+                "confirm_wait_ms": null,
+                "consecutive_interruptions": 0,
+                "conversation_id": "428c843d-dfa1-4d0b-931b-7b9fc9b93676",
+                "created_at": "2026-12-22 12:24:56",
+                "dispatch_id": null,
+                "duration_ms": null,
+                "end_reason": null,
+                "end_state": "in_progress",
+                "ended_at": null,
+                "first_output_ms": null,
+                "id": "2dc47dab-c05b-429a-9c6e-d22ce7e886bb",
+                "interrupted_at": null,
+                "is_streamed": 0,
+                "kind": "interactive",
+                "last_alive_at": null,
+                "last_progress_at": null,
+                "lease_expires_at": null,
+                "lease_holder": null,
+                "model": null,
+                "model_wait_ms": null,
+                "next_attempt_at": null,
+                "product_ms": null,
+                "provider_attempts": 0,
+                "provider_first_failure_at": null,
+                "resume_count": 0,
+                "resume_driver": null,
+                "resume_mode": null,
+                "resume_options": null,
+                "resume_state": null,
+                "source": null,
+                "started_at": "2026-12-22 12:24:56",
+                "step_count": 3,
+                "tool_exec_ms": null,
+                "user_id": "205ec641-fc1d-427d-af79-ff124238daf6"
+            },
+            "table": "agent_runs"
+        },
+        {
+            "kind": "McpSession",
+            "row": {
+                "capabilities": "{\"tools\":{\"listChanged\":false}}",
+                "client_name": "fixture-client",
+                "client_version": "1.0.0",
+                "created_at": "2026-12-22 12:34:56",
+                "deleted_at": null,
+                "id": "a386c1ee-6e8a-4647-89e3-076cb808f8a4",
+                "protocol_version": "2025-03-26",
+                "updated_at": "2026-12-22 12:34:56",
+                "user_id": "205ec641-fc1d-427d-af79-ff124238daf6"
+            },
+            "table": "mcp_sessions"
+        },
+        {
+            "kind": "McpConfirmationToken",
+            "row": {
+                "arguments_hash": "71563d7b82a3a72ef79961ac0a768249a7945b0638fa02cd4a998785a7ee232a",
+                "arguments_snapshot": "{\"path\":{\"contact\":\"fixture\"}}",
+                "created_at": "2026-12-22 12:34:56",
+                "expires_at": "2026-12-22 12:39:56",
+                "id": "a386c1ee-6ec5-44ff-820d-603b4315d3ab",
+                "session_id": "a386c1ee-6e8a-4647-89e3-076cb808f8a4",
+                "tool_name": "contacts.destroy",
+                "updated_at": "2026-12-22 12:34:56",
+                "used_at": null
+            },
+            "table": "mcp_confirmation_tokens"
+        },
+        {
+            "kind": "AgentRunResumeEvent",
+            "row": {
+                "attempt": 1,
+                "created_at": "2026-12-22 12:34:56",
+                "id": "a386c1ee-6efd-4170-b683-804f1a84368a",
+                "kind": "resume_started",
+                "payload": "{\"from_step\":3,\"mode\":\"sync\"}",
+                "run_id": "2dc47dab-c05b-429a-9c6e-d22ce7e886bb",
+                "step_position": 3
+            },
+            "table": "agent_run_resume_events"
+        },
+        {
+            "kind": "AgentRunStatusMessage",
+            "row": {
+                "channel": "telegram",
+                "claim_token": null,
+                "claimed_until": null,
+                "consecutive_edit_failures": 0,
+                "conversation_id": "428c843d-dfa1-4d0b-931b-7b9fc9b93676",
+                "created_at": "2026-12-22 12:34:56",
+                "edits": 2,
+                "failures": 0,
+                "finalized_at": null,
+                "id": "a386c1ee-71b7-4bf6-88d5-253515efb871",
+                "last_emitted_at": "2026-12-22 12:29:56",
+                "last_failure_at": null,
+                "last_failure_reason": null,
+                "last_refreshed_at": null,
+                "last_signature": "3c1b6a89e1aea1a548e786c040d5aa1662b403d18a7710d68ba36e836a80896c",
+                "last_state": "working",
+                "message_ref": "4242",
+                "messages_sent": 1,
+                "mode": "edit",
+                "run_id": "2dc47dab-c05b-429a-9c6e-d22ce7e886bb",
+                "updated_at": "2026-12-22 12:34:56"
+            },
+            "table": "agent_run_status_messages"
+        }
+    ],
+    "run_id": "2dc47dab-c05b-429a-9c6e-d22ce7e886bb",
+    "token_expiry_seconds": 300,
+    "user_id": "205ec641-fc1d-427d-af79-ff124238daf6"
+}
