@@ -2,13 +2,13 @@
 
 namespace ClarionApp\LlmClient\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use ClarionApp\LlmClient\Models\Concerns\HasOrderedUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class McpSession extends Model
 {
-    use HasUuids, SoftDeletes;
+    use HasOrderedUuids, SoftDeletes;
 
     protected $table = 'mcp_sessions';
 

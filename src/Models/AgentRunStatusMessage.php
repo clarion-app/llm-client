@@ -2,7 +2,7 @@
 
 namespace ClarionApp\LlmClient\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use ClarionApp\LlmClient\Models\Concerns\HasOrderedUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AgentRunStatusMessage extends Model
 {
-    use HasUuids;
+    use HasOrderedUuids;
 
     public const MODE_EDIT = 'edit';
     public const MODE_APPEND = 'append';

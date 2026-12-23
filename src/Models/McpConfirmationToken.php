@@ -2,13 +2,13 @@
 
 namespace ClarionApp\LlmClient\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use ClarionApp\LlmClient\Models\Concerns\HasOrderedUuids;
 use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
 
 class McpConfirmationToken extends Model
 {
-    use HasUuids;
+    use HasOrderedUuids;
 
     protected $table = 'mcp_confirmation_tokens';
 

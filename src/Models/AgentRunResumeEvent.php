@@ -2,7 +2,7 @@
 
 namespace ClarionApp\LlmClient\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use ClarionApp\LlmClient\Models\Concerns\HasOrderedUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AgentRunResumeEvent extends Model
 {
-    use HasUuids;
+    use HasOrderedUuids;
 
     protected $table = 'agent_run_resume_events';
 
