@@ -60,7 +60,7 @@ class ConsensusQueryContributorsForRequestTest extends TestCase
         parent::tearDown();
     }
 
-    private function query(): ConsensusQuery
+    private function queryUnderTest(): ConsensusQuery
     {
         return app(ConsensusQuery::class);
     }
@@ -134,7 +134,7 @@ class ConsensusQueryContributorsForRequestTest extends TestCase
         $request = $this->makeRequest($this->otherUser->id, $othersConversation->id, $batchId);
         $this->makeDelegation($this->otherUser->id, $othersConversation->id, $batchId, (string) Str::uuid(), 'success', 'Answer.', null, now());
 
-        $result = $this->query()->contributorsForRequest($this->user->id, $request->id);
+        $result = $this->queryUnderTest()->contributorsForRequest($this->user->id, $request->id);
 
         $this->assertNull($result);
     }
@@ -142,7 +142,7 @@ class ConsensusQueryContributorsForRequestTest extends TestCase
     #[Test]
     public function returns_null_for_a_nonexistent_request_id(): void
     {
-        $result = $this->query()->contributorsForRequest($this->user->id, (string) Str::uuid());
+        $result = $this->queryUnderTest()->contributorsForRequest($this->user->id, (string) Str::uuid());
 
         $this->assertNull($result);
     }
@@ -167,7 +167,7 @@ class ConsensusQueryContributorsForRequestTest extends TestCase
         $first = $this->makeDelegation($this->user->id, $this->conversation->id, $batchId, $helperA, 'success', 'Yes, safe -- the migration is additive-only.', null, now());
         $third = $this->makeDelegation($this->user->id, $this->conversation->id, $batchId, $helperC, 'failure', null, 'timeout', now()->addSeconds(10));
 
-        $result = $this->query()->contributorsForRequest($this->user->id, $request->id);
+        $result = $this->queryUnderTest()->contributorsForRequest($this->user->id, $request->id);
 
         $this->assertIsArray($result);
         $this->assertCount(3, $result);
@@ -205,7 +205,7 @@ class ConsensusQueryContributorsForRequestTest extends TestCase
         $this->makeDelegation($this->user->id, $this->conversation->id, $batchId, (string) Str::uuid(), 'partial', 'Answer B (partial).', null, now()->addSecond());
         $this->makeDelegation($this->user->id, $this->conversation->id, $batchId, (string) Str::uuid(), 'failure', null, 'timeout', now()->addSeconds(2));
 
-        $result = $this->query()->contributorsForRequest($this->user->id, $request->id);
+        $result = $this->queryUnderTest()->contributorsForRequest($this->user->id, $request->id);
 
         $byStatus = collect($result)->keyBy('result_status');
         $this->assertSame('Answer A.', $byStatus['success']['answer']);
@@ -233,7 +233,7 @@ class ConsensusQueryContributorsForRequestTest extends TestCase
         $this->makeDelegation($this->user->id, $this->conversation->id, $batchId, (string) Str::uuid(), 'failure', null, 'timeout', now()->addSecond());
         $this->makeDelegation($this->user->id, $this->conversation->id, $batchId, (string) Str::uuid(), 'failure', null, 'timeout', now()->addSeconds(2));
 
-        $result = $this->query()->contributorsForRequest($this->user->id, $request->id);
+        $result = $this->queryUnderTest()->contributorsForRequest($this->user->id, $request->id);
 
         $this->assertCount(3, $result);
     }

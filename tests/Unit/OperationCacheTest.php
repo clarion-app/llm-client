@@ -712,6 +712,7 @@ class OperationCacheTest extends TestCase
             public function forget($key) { throw new \RuntimeException('Store unavailable'); }
             public function increment($key, $value = 1) { throw new \RuntimeException('Store unavailable'); }
             public function decrement($key, $value = 1) { throw new \RuntimeException('Store unavailable'); }
+            public function touch($key, $seconds) { throw new \RuntimeException('Store unavailable'); }
             public function getPrefix() { return ''; }
             public function lock($name, $seconds = 0, $options = []) { throw new \RuntimeException('Store unavailable'); }
             public function restoreLock(\Illuminate\Contracts\Cache\Lock $lock) { throw new \RuntimeException('Store unavailable'); }
@@ -761,6 +762,7 @@ class OperationCacheTest extends TestCase
             public function forget($key) { }
             public function increment($key, $value = 1) { return 0; }
             public function decrement($key, $value = 1) { return 0; }
+            public function touch($key, $seconds) { return false; }
             public function getPrefix() { return ''; }
             public function lock($name, $seconds = 0, $options = []) {
                 return new \Illuminate\Cache\NoLock($name, $seconds);
@@ -808,6 +810,7 @@ class OperationCacheTest extends TestCase
             public function forget($key) { }
             public function increment($key, $value = 1) { return 0; }
             public function decrement($key, $value = 1) { return 0; }
+            public function touch($key, $seconds) { return false; }
             public function getPrefix() { return ''; }
             public function lock($name, $seconds = 0, $options = []) {
                 return new \Illuminate\Cache\NoLock($name, $seconds);

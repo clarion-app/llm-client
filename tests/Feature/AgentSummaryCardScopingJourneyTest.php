@@ -95,7 +95,7 @@ class AgentSummaryCardScopingJourneyTest extends TestCase
         $prop->setValue(null, null);
     }
 
-    private function query(): AgentSummaryQuery
+    private function queryUnderTest(): AgentSummaryQuery
     {
         return new AgentSummaryQuery(
             new AgentDefinitionParser(),
@@ -215,8 +215,8 @@ class AgentSummaryCardScopingJourneyTest extends TestCase
             ]);
         }
 
-        $asA = $this->query()->summariesFor([$agent], $this->userA->id);
-        $asB = $this->query()->summariesFor([$agent], $this->userB->id);
+        $asA = $this->queryUnderTest()->summariesFor([$agent], $this->userA->id);
+        $asB = $this->queryUnderTest()->summariesFor([$agent], $this->userB->id);
 
         $usageA = $asA[$agent->id]['usage'];
         $this->assertTrue($usageA['has_run']);

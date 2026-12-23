@@ -75,7 +75,7 @@ class AgentMessageRelayUntrustedMarkingJourneyTest extends TestCase
         return app(AgentMessageService::class);
     }
 
-    private function query(): AgentMessageQuery
+    private function queryUnderTest(): AgentMessageQuery
     {
         return app(AgentMessageQuery::class);
     }
@@ -98,7 +98,7 @@ class AgentMessageRelayUntrustedMarkingJourneyTest extends TestCase
 
         // Read message 1 back via the owner-scoped query path — not the raw
         // model — to exercise the same read surface a real relay would use.
-        $row1 = $this->query()->findMessage($this->user->id, $outcome1->agentMessageId);
+        $row1 = $this->queryUnderTest()->findMessage($this->user->id, $outcome1->agentMessageId);
         $this->assertNotNull($row1, 'Precondition: message 1 must be readable back for this test to prove anything');
 
         // Locate the persisted external part among message 1's decoded
@@ -134,7 +134,7 @@ class AgentMessageRelayUntrustedMarkingJourneyTest extends TestCase
             conversationId: null,
         ));
 
-        $row2 = $this->query()->findMessage($this->user->id, $outcome2->agentMessageId);
+        $row2 = $this->queryUnderTest()->findMessage($this->user->id, $outcome2->agentMessageId);
         $this->assertNotNull($row2);
 
         $this->assertCount(1, $row2->context);

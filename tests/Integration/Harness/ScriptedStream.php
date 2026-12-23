@@ -58,7 +58,6 @@ class ScriptedStream
 
             // Capture the HttpRequest from the job's protected $request property.
             $requestProperty = $reflector->getProperty('request');
-            $requestProperty->setAccessible(true);
             /** @var HttpRequest $request */
             $request = $requestProperty->getValue($job);
             $this->capturedRequests[] = $request;
@@ -67,7 +66,6 @@ class ScriptedStream
             // passed to the handler's handle() and finish() methods, NOT the
             // request body.
             $dataProperty = $reflector->getProperty('data');
-            $dataProperty->setAccessible(true);
             $data = $dataProperty->getValue($job);
             $this->capturedData[] = is_string($data) ? json_decode($data, true) : (array) $data;
         });

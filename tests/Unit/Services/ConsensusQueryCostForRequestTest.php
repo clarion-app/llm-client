@@ -52,7 +52,7 @@ class ConsensusQueryCostForRequestTest extends TestCase
         parent::tearDown();
     }
 
-    private function query(): ConsensusQuery
+    private function queryUnderTest(): ConsensusQuery
     {
         return app(ConsensusQuery::class);
     }
@@ -102,7 +102,7 @@ class ConsensusQueryCostForRequestTest extends TestCase
     {
         $request = $this->makeRequest();
 
-        $result = $this->query()->costForRequest($this->user->id, $request->id);
+        $result = $this->queryUnderTest()->costForRequest($this->user->id, $request->id);
 
         $this->assertSame([
             'estimated_additional_cost' => '0.0142000000',
@@ -134,7 +134,7 @@ class ConsensusQueryCostForRequestTest extends TestCase
             'actual_additional_cost' => '0.0400000000',
         ]);
 
-        $before = $this->query()->costForRequest($this->user->id, $request->id);
+        $before = $this->queryUnderTest()->costForRequest($this->user->id, $request->id);
 
         // A later, unrelated UsageRecord lands on the very same conversation
         // id -- e.g. a different, later consensus request reusing the same
@@ -143,7 +143,7 @@ class ConsensusQueryCostForRequestTest extends TestCase
         // already-stored figure.
         $this->seedUsageRecord($helperConversation->id, '999.0000000000');
 
-        $after = $this->query()->costForRequest($this->user->id, $request->id);
+        $after = $this->queryUnderTest()->costForRequest($this->user->id, $request->id);
 
         $this->assertSame($before, $after);
         $this->assertSame('0.0400000000', $after['actual_additional_cost']);
@@ -173,7 +173,7 @@ class ConsensusQueryCostForRequestTest extends TestCase
             'completed_at' => now(),
         ]);
 
-        $result = $this->query()->costForRequest($this->user->id, $request->id);
+        $result = $this->queryUnderTest()->costForRequest($this->user->id, $request->id);
 
         $this->assertNull($result);
     }
@@ -181,7 +181,7 @@ class ConsensusQueryCostForRequestTest extends TestCase
     #[Test]
     public function returns_null_for_a_nonexistent_request_id(): void
     {
-        $result = $this->query()->costForRequest($this->user->id, (string) Str::uuid());
+        $result = $this->queryUnderTest()->costForRequest($this->user->id, (string) Str::uuid());
 
         $this->assertNull($result);
     }

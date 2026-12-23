@@ -86,6 +86,7 @@ class ConversationWorkCounterPeekTest extends TestCase
             public function forever($key, $value) { return true; }
             public function forget($key) { return true; }
             public function flush() { return true; }
+            public function touch($key, $seconds) { return false; }
             public function getPrefix() { return ''; }
         }));
         config(["cache.stores.{$driverName}" => ['driver' => $driverName]]);
@@ -148,6 +149,7 @@ class ConversationWorkCounterPeekTest extends TestCase
             public function forever($key, $value) { return true; }
             public function forget($key) { return true; }
             public function flush() { return true; }
+            public function touch($key, $seconds) { $this->calls[] = 'touch'; return false; }
             public function getPrefix() { return ''; }
         };
 

@@ -92,7 +92,7 @@ class AgentMessageQueryTest extends TestCase
         return app(AgentMessageService::class);
     }
 
-    private function query(): AgentMessageQuery
+    private function queryUnderTest(): AgentMessageQuery
     {
         return app(AgentMessageQuery::class);
     }
@@ -138,8 +138,8 @@ class AgentMessageQueryTest extends TestCase
         $outcome1 = $this->service()->send($envelope1);
         $outcome2 = $this->service()->send($envelope2);
 
-        $row1 = $this->query()->findMessage($this->user->id, $outcome1->agentMessageId);
-        $row2 = $this->query()->findMessage($this->user->id, $outcome2->agentMessageId);
+        $row1 = $this->queryUnderTest()->findMessage($this->user->id, $outcome1->agentMessageId);
+        $row2 = $this->queryUnderTest()->findMessage($this->user->id, $outcome2->agentMessageId);
 
         $this->assertInstanceOf(AgentMessage::class, $row1);
         $this->assertInstanceOf(AgentMessage::class, $row2);
@@ -191,7 +191,7 @@ class AgentMessageQueryTest extends TestCase
         );
 
         $outcome = $this->service()->send($envelope);
-        $row = $this->query()->findMessage($this->user->id, $outcome->agentMessageId);
+        $row = $this->queryUnderTest()->findMessage($this->user->id, $outcome->agentMessageId);
 
         $this->assertInstanceOf(AgentMessage::class, $row);
         $this->assertSame('delivered', $row->status);
@@ -201,7 +201,7 @@ class AgentMessageQueryTest extends TestCase
     #[Test]
     public function find_message_returns_null_for_nonexistent_id(): void
     {
-        $this->assertNull($this->query()->findMessage($this->user->id, (string) Str::uuid()));
+        $this->assertNull($this->queryUnderTest()->findMessage($this->user->id, (string) Str::uuid()));
     }
 
     #[Test]
@@ -219,7 +219,7 @@ class AgentMessageQueryTest extends TestCase
 
         $outcome = $this->service()->send($envelope);
 
-        $this->assertNull($this->query()->findMessage($this->otherUser->id, $outcome->agentMessageId));
+        $this->assertNull($this->queryUnderTest()->findMessage($this->otherUser->id, $outcome->agentMessageId));
     }
 
     #[Test]
@@ -254,7 +254,7 @@ class AgentMessageQueryTest extends TestCase
         ]);
         $outcome2 = $this->service()->send($envelope2);
 
-        $messages = $this->query()->messagesForOwner($this->user->id);
+        $messages = $this->queryUnderTest()->messagesForOwner($this->user->id);
 
         $this->assertCount(2, $messages);
         $this->assertSame($outcome2->agentMessageId, $messages[0]->id);
@@ -264,7 +264,7 @@ class AgentMessageQueryTest extends TestCase
     #[Test]
     public function messages_for_owner_returns_empty_array_never_null_when_there_are_none(): void
     {
-        $messages = $this->query()->messagesForOwner($this->user->id);
+        $messages = $this->queryUnderTest()->messagesForOwner($this->user->id);
 
         $this->assertIsArray($messages);
         $this->assertSame([], $messages);
@@ -317,7 +317,7 @@ class AgentMessageQueryTest extends TestCase
             conversationId: null,
         ));
 
-        $messages = $this->query()->messagesForRun($this->user->id, $runId);
+        $messages = $this->queryUnderTest()->messagesForRun($this->user->id, $runId);
 
         $this->assertCount(2, $messages);
         $ids = array_map(fn ($message) => $message->id, $messages);
@@ -336,7 +336,7 @@ class AgentMessageQueryTest extends TestCase
         $this->assertNotNull($runId);
         Context::forget('run_id');
 
-        $messages = $this->query()->messagesForRun($this->user->id, $runId);
+        $messages = $this->queryUnderTest()->messagesForRun($this->user->id, $runId);
 
         $this->assertIsArray($messages);
         $this->assertSame([], $messages);
@@ -363,7 +363,7 @@ class AgentMessageQueryTest extends TestCase
 
         $this->service()->send($envelope);
 
-        $messages = $this->query()->messagesForRun($this->otherUser->id, $runId);
+        $messages = $this->queryUnderTest()->messagesForRun($this->otherUser->id, $runId);
 
         $this->assertIsArray($messages);
         $this->assertSame([], $messages);

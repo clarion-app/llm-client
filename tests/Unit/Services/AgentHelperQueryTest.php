@@ -81,7 +81,7 @@ class AgentHelperQueryTest extends TestCase
     // Helpers
     // ---------------------------------------------------------------
 
-    private function query(): AgentHelperQuery
+    private function queryUnderTest(): AgentHelperQuery
     {
         return app(AgentHelperQuery::class);
     }
@@ -296,10 +296,10 @@ YAML;
         $helper = $this->agent($owner, 'bounds-helper-narrow', 'contacts.*');
         $catalog = $this->buildCatalog();
 
-        $this->assertTrue($this->query()->isWithinParentBounds($helper, $parent, $catalog));
+        $this->assertTrue($this->queryUnderTest()->isWithinParentBounds($helper, $parent, $catalog));
         $this->assertSame(
             $this->sortedIds(['contacts.store', 'contacts.index']),
-            $this->sortedIds($this->query()->effectiveOperationIds($helper, $parent, $catalog)),
+            $this->sortedIds($this->queryUnderTest()->effectiveOperationIds($helper, $parent, $catalog)),
         );
     }
 
@@ -312,10 +312,10 @@ YAML;
         $helper = $this->agent($owner, 'bounds-helper-match', 'contacts.*');
         $catalog = $this->buildCatalog();
 
-        $this->assertTrue($this->query()->isWithinParentBounds($helper, $parent, $catalog));
+        $this->assertTrue($this->queryUnderTest()->isWithinParentBounds($helper, $parent, $catalog));
         $this->assertSame(
             $this->sortedIds(['contacts.store', 'contacts.index']),
-            $this->sortedIds($this->query()->effectiveOperationIds($helper, $parent, $catalog)),
+            $this->sortedIds($this->queryUnderTest()->effectiveOperationIds($helper, $parent, $catalog)),
             'a byte-identical operation set is not itself a violation, and the full shared set is the effective one',
         );
     }
@@ -329,10 +329,10 @@ YAML;
         $helper = $this->agent($owner, 'bounds-helper-wide', '"*"');
         $catalog = $this->buildCatalog();
 
-        $this->assertFalse($this->query()->isWithinParentBounds($helper, $parent, $catalog));
+        $this->assertFalse($this->queryUnderTest()->isWithinParentBounds($helper, $parent, $catalog));
         $this->assertSame(
             $this->sortedIds(['contacts.store', 'contacts.index']),
-            $this->sortedIds($this->query()->effectiveOperationIds($helper, $parent, $catalog)),
+            $this->sortedIds($this->queryUnderTest()->effectiveOperationIds($helper, $parent, $catalog)),
             'effectiveOperationIds() must return only the intersection with the parent, never the helper\'s own full 3-operation set',
         );
     }
@@ -356,8 +356,8 @@ YAML;
         $catalog = $this->buildCatalog();
 
         $this->assertSame(
-            $this->sortedIds($this->query()->permittedOperationIds($agent, $catalog)),
-            $this->sortedIds($this->query()->structuralEffectiveBound($agent, $catalog)),
+            $this->sortedIds($this->queryUnderTest()->permittedOperationIds($agent, $catalog)),
+            $this->sortedIds($this->queryUnderTest()->structuralEffectiveBound($agent, $catalog)),
             'a root (never anyone\'s active helper) must get exactly its own permitted set back, unchanged -- the existing one-level behavior, preserved for the common case',
         );
     }
@@ -374,7 +374,7 @@ YAML;
 
         $this->assertSame(
             ['x.operation'],
-            $this->query()->structuralEffectiveBound($helper, $catalog),
+            $this->queryUnderTest()->structuralEffectiveBound($helper, $catalog),
             'a single active parent must narrow the helper\'s own {X, Y} down to the parent\'s own {X}',
         );
     }
@@ -391,7 +391,7 @@ YAML;
 
         $this->assertSame(
             ['x.operation'],
-            $this->query()->structuralEffectiveBound($agentB, $catalog),
+            $this->queryUnderTest()->structuralEffectiveBound($agentB, $catalog),
             'B\'s own recursive bound must be A\'s {X}, not B\'s own raw {X, Y} -- the check must walk past the immediate parent',
         );
     }
@@ -410,7 +410,7 @@ YAML;
 
         $this->assertSame(
             ['y.operation'],
-            $this->query()->structuralEffectiveBound($helper, $catalog),
+            $this->queryUnderTest()->structuralEffectiveBound($helper, $catalog),
             'with two active parents ({X, Y} and {Y, Z}), the recursive bound must be the intersection of both parents\' own bounds (Y alone), never just one parent\'s',
         );
     }
@@ -435,7 +435,7 @@ YAML;
 
         $this->assertSame(
             [],
-            $this->query()->structuralEffectiveBound($agentA, $catalog),
+            $this->queryUnderTest()->structuralEffectiveBound($agentA, $catalog),
             'a pre-existing cycle must degrade to an empty bound, not recurse forever or error (mutation-testing checklist row 2)',
         );
     }
@@ -471,12 +471,12 @@ YAML;
         // bound (B ∩ A) is only {X}, since B is itself A's helper -- the
         // check must now walk past B to reach that (quickstart scenario 2).
         $this->assertFalse(
-            $this->query()->isWithinParentBounds($agentC, $agentB, $catalog),
+            $this->queryUnderTest()->isWithinParentBounds($agentC, $agentB, $catalog),
             'C exceeds B\'s recursive bound ({X}, narrowed by A) even though C is a byte-identical subset of B\'s own raw {X, Y}',
         );
         $this->assertSame(
             ['x.operation'],
-            $this->query()->effectiveOperationIds($agentC, $agentB, $catalog),
+            $this->queryUnderTest()->effectiveOperationIds($agentC, $agentB, $catalog),
             'effectiveOperationIds() must reflect the narrower recursive bound, never B\'s raw {X, Y}',
         );
     }
@@ -517,17 +517,17 @@ YAML;
 
         $this->assertSame(
             ['x.operation'],
-            $this->query()->structuralEffectiveBound($agentD, $catalog),
+            $this->queryUnderTest()->structuralEffectiveBound($agentD, $catalog),
             'D, three levels beneath root A, must still reflect A\'s own narrowing all the way down -- the cascade holds through a third level of recursion, not just the two already covered by T007/T008',
         );
 
         $this->assertFalse(
-            $this->query()->isWithinParentBounds($agentD, $agentC, $catalog),
+            $this->queryUnderTest()->isWithinParentBounds($agentD, $agentC, $catalog),
             'D is within C\'s own raw {X, Y}, but C\'s recursive bound (itself narrowed all the way from A, through B) is only {X} -- D exceeds it even though its own direct relationship to C never changed',
         );
         $this->assertSame(
             ['x.operation'],
-            $this->sortedIds($this->query()->effectiveOperationIds($agentD, $agentC, $catalog)),
+            $this->sortedIds($this->queryUnderTest()->effectiveOperationIds($agentD, $agentC, $catalog)),
             'effectiveOperationIds() for D against C must reflect the fully cascaded bound, not C\'s own raw {X, Y}',
         );
     }
@@ -560,12 +560,12 @@ YAML;
         $catalog = $this->buildCatalog();
 
         $this->assertTrue(
-            $this->query()->isWithinParentBounds($helper, $parent, $catalog),
+            $this->queryUnderTest()->isWithinParentBounds($helper, $parent, $catalog),
             'a helper whose own config lists only 2 of the parent\'s 10 operations -- never referencing the parent\'s set at all -- is always within a broader parent\'s bound, at any recursion depth',
         );
         $this->assertSame(
             ['op1.operation', 'op2.operation'],
-            $this->sortedIds($this->query()->effectiveOperationIds($helper, $parent, $catalog)),
+            $this->sortedIds($this->queryUnderTest()->effectiveOperationIds($helper, $parent, $catalog)),
             'effectiveOperationIds() must return exactly the helper\'s own narrower 2, never the parent\'s full 10',
         );
     }
@@ -584,17 +584,17 @@ YAML;
         $catalog = $this->buildCatalog();
 
         $this->assertTrue(
-            $this->query()->isWithinParentBounds($candidateC, $middleB, $catalog),
+            $this->queryUnderTest()->isWithinParentBounds($candidateC, $middleB, $catalog),
             'C\'s own 2 must be within B\'s recursive bound (B\'s own 4, itself already within root A\'s 10)',
         );
         $this->assertSame(
             ['op1.operation', 'op2.operation'],
-            $this->sortedIds($this->query()->effectiveOperationIds($candidateC, $middleB, $catalog)),
+            $this->sortedIds($this->queryUnderTest()->effectiveOperationIds($candidateC, $middleB, $catalog)),
             'effectiveOperationIds() must reflect C\'s own narrower 2 even when B\'s own bound is itself the product of a recursive walk through A -- proving composition through the recursive bound, not merely a flat one-level check against B',
         );
         $this->assertSame(
             ['op1.operation', 'op2.operation'],
-            $this->sortedIds($this->query()->structuralEffectiveBound($candidateC, $catalog)),
+            $this->sortedIds($this->queryUnderTest()->structuralEffectiveBound($candidateC, $catalog)),
             'C\'s own full recursive bound, walked through both B and A, must still be exactly C\'s own 2 -- composing correctly at 2 levels, not just 1',
         );
     }
@@ -610,7 +610,7 @@ YAML;
         $this->assign($agentA, $agentB, $owner); // B is A's helper -- narrows B's own effective bound
         $this->assign($agentB, $agentC, $owner); // C is B's helper -- C's own direct relationship to B never changes
 
-        $result = $this->query()->helpersFor($owner->id, $agentB->id);
+        $result = $this->queryUnderTest()->helpersFor($owner->id, $agentB->id);
         $row = $result->firstWhere('helper_agent_id', $agentC->id);
 
         $this->assertNotNull($row);
@@ -636,7 +636,7 @@ YAML;
         $this->assign($agentA, $agentB, $owner);
         $this->assign($agentB, $agentC, $owner);
 
-        $result = $this->query()->hierarchyFor($owner->id, $agentA->id);
+        $result = $this->queryUnderTest()->hierarchyFor($owner->id, $agentA->id);
         $cEntry = collect($result['data'])->firstWhere('agent_id', $agentC->id);
 
         $this->assertNotNull($cEntry, 'C must still be reachable in the hierarchy beneath A');
@@ -689,7 +689,7 @@ YAML;
 
         $this->assertSame(
             [],
-            $this->query()->permittedOperationIds($agent->fresh(), $catalog),
+            $this->queryUnderTest()->permittedOperationIds($agent->fresh(), $catalog),
             'a resolution failure must degrade to an empty set — never the full catalog and never null — so no downstream narrowing walk can ever fail open',
         );
     }
@@ -709,7 +709,7 @@ YAML;
         $this->seedThreeOperationCatalog();
         $parent = $this->agent($owner, 'parent-not-owned', '"*"');
 
-        $result = $this->query()->helpersFor($stranger->id, $parent->id);
+        $result = $this->queryUnderTest()->helpersFor($stranger->id, $parent->id);
 
         $this->assertNull($result, 'a non-owner caller must get the same uniform null findAgent() itself returns');
     }
@@ -719,7 +719,7 @@ YAML;
     {
         $owner = $this->user();
 
-        $result = $this->query()->helpersFor($owner->id, (string) Str::uuid());
+        $result = $this->queryUnderTest()->helpersFor($owner->id, (string) Str::uuid());
 
         $this->assertNull($result);
     }
@@ -743,7 +743,7 @@ YAML;
         $removedAssignment->delete();
         $this->assertNotNull($removedAssignment->fresh()->deleted_at, 'fixture sanity: the assignment must actually be soft-deleted');
 
-        $result = $this->query()->helpersFor($owner->id, $parent->id);
+        $result = $this->queryUnderTest()->helpersFor($owner->id, $parent->id);
 
         $this->assertNotNull($result);
         $this->assertCount(2, $result, 'only the two active assignment rows must be returned, never the removed one');
@@ -783,7 +783,7 @@ YAML;
         $exceedingHelper = $this->agent($owner, 'exceeding-helper', '"*"');
         $this->assign($parent, $exceedingHelper, $owner);
 
-        $result = $this->query()->helpersFor($owner->id, $parent->id);
+        $result = $this->queryUnderTest()->helpersFor($owner->id, $parent->id);
         $byHelperId = $result->keyBy('helper_agent_id');
 
         $subsetRow = $byHelperId->get($subsetHelper->id);
@@ -818,7 +818,7 @@ YAML;
         $agentA = $this->agent($owner, 'cycle-fresh-a', '"*"');
         $agentB = $this->agent($owner, 'cycle-fresh-b', '"*"');
 
-        $result = $this->query()->wouldCreateCycle($agentA->id, $agentB->id);
+        $result = $this->queryUnderTest()->wouldCreateCycle($agentA->id, $agentB->id);
 
         $this->assertNull($result, 'two agents with no existing relationship at all must never be flagged as a cycle');
     }
@@ -836,7 +836,7 @@ YAML;
 
         // Checking whether B could now be assigned as A's own helper
         // (parent=A, helper=B) -- this would close the loop A -> B -> A.
-        $result = $this->query()->wouldCreateCycle($agentA->id, $agentB->id);
+        $result = $this->queryUnderTest()->wouldCreateCycle($agentA->id, $agentB->id);
 
         $this->assertNotNull($result, 'assigning B as A\'s helper would close a direct 2-cycle with the existing A-helper-of-B edge');
         $this->assertEqualsCanonicalizing(
@@ -863,7 +863,7 @@ YAML;
         // (parent=C, helper=A) -- this would close the loop
         // A -> B -> C -> A, a genuinely transitive cycle the direct-case
         // check above cannot exercise.
-        $result = $this->query()->wouldCreateCycle($agentC->id, $agentA->id);
+        $result = $this->queryUnderTest()->wouldCreateCycle($agentC->id, $agentA->id);
 
         $this->assertNotNull($result, 'assigning A as C\'s helper would close a transitive, 3-hop cycle');
         $this->assertSame(
@@ -896,7 +896,7 @@ YAML;
         // report no cycle, since C never appears in A's reachable
         // descendant set no matter how many times the traversal revisits
         // A/B.
-        $result = $this->query()->wouldCreateCycle($agentC->id, $agentA->id);
+        $result = $this->queryUnderTest()->wouldCreateCycle($agentC->id, $agentA->id);
 
         $this->assertNull($result, 'C is unrelated to the pre-existing A<->B cycle; the traversal must still terminate and find no cycle');
     }
@@ -931,7 +931,7 @@ YAML;
         $this->assign($agentA, $agentB, $owner);
 
         // D assigned under B (itself at depth 1) would land at depth 2.
-        $depth = $this->query()->computeDepth($agentB->id, $agentD->id);
+        $depth = $this->queryUnderTest()->computeDepth($agentB->id, $agentD->id);
 
         $this->assertSame(2, $depth, 'D assigned under B lands at depth 2');
         $this->assertLessThanOrEqual(
@@ -958,7 +958,7 @@ YAML;
 
         // D assigned under C (itself at depth 2) would land at depth 3,
         // beyond the configured max_depth of 2.
-        $depth = $this->query()->computeDepth($agentC->id, $agentD->id);
+        $depth = $this->queryUnderTest()->computeDepth($agentC->id, $agentD->id);
 
         $this->assertSame(3, $depth, 'D assigned under C lands at depth 3');
         $this->assertGreaterThan(
@@ -1000,7 +1000,7 @@ YAML;
 
         $this->assign($parent, $helper, $owner);
 
-        $result = $this->query()->helpersFor($owner->id, $parent->id);
+        $result = $this->queryUnderTest()->helpersFor($owner->id, $parent->id);
         $row = $result->firstWhere('helper_agent_id', $helper->id);
 
         $this->assertNotNull($row, 'a deactivated helper\'s row must still appear');
@@ -1020,7 +1020,7 @@ YAML;
         $helper->delete();
         $this->assertNotNull(Agent::withTrashed()->find($helper->id)->deleted_at, 'fixture sanity: the helper agent must actually be soft-deleted');
 
-        $result = $this->query()->helpersFor($owner->id, $parent->id);
+        $result = $this->queryUnderTest()->helpersFor($owner->id, $parent->id);
         $row = $result->firstWhere('helper_agent_id', $helper->id);
 
         $this->assertNotNull(
@@ -1062,7 +1062,7 @@ YAML;
 
         $helper->delete();
 
-        $result = $this->query()->helpersFor($owner->id, $parent->id);
+        $result = $this->queryUnderTest()->helpersFor($owner->id, $parent->id);
         $row = $result->firstWhere('helper_agent_id', $helper->id);
 
         $this->assertNotNull($row);

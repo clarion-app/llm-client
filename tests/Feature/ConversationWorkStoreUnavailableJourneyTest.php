@@ -194,6 +194,11 @@ class ConversationWorkStoreUnavailableJourneyTest extends TestCase
                 throw new \RuntimeException('store unavailable');
             }
 
+            public function touch($key, $seconds)
+            {
+                throw new \RuntimeException('store unavailable');
+            }
+
             public function getPrefix()
             {
                 return '';

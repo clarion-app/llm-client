@@ -42,7 +42,7 @@ class EvalPersistentFailureQueryTest extends TestCase
     // Fixture helpers
     // ---------------------------------------------------------------
 
-    private function query(): EvalPersistentFailureQuery
+    private function queryUnderTest(): EvalPersistentFailureQuery
     {
         return app(EvalPersistentFailureQuery::class);
     }
@@ -130,7 +130,7 @@ class EvalPersistentFailureQueryTest extends TestCase
         }
         $this->makeResult($agentLabel, $caseLowVolumeHighFail, 'pass', now()->subMinutes(5));
 
-        $ranked = $this->query()->rankedFailures($agentLabel, 10);
+        $ranked = $this->queryUnderTest()->rankedFailures($agentLabel, 10);
         $order = collect($ranked)->pluck('eval_case_id')->all();
 
         $this->assertSame(
@@ -173,7 +173,7 @@ class EvalPersistentFailureQueryTest extends TestCase
             $this->makeResult($agentLabel, $caseCurrentlyFailing, 'pass', now()->subDays($i));
         }
 
-        $ranked = $this->query()->rankedFailures($agentLabel, 10);
+        $ranked = $this->queryUnderTest()->rankedFailures($agentLabel, 10);
         $byCaseId = collect($ranked)->keyBy('eval_case_id');
 
         $this->assertSame(
@@ -213,7 +213,7 @@ class EvalPersistentFailureQueryTest extends TestCase
             $this->makeResult($agentB, $caseB, 'fail', now()->subMinutes($i));
         }
 
-        $ranked = $this->query()->rankedFailures($agentA, 10);
+        $ranked = $this->queryUnderTest()->rankedFailures($agentA, 10);
 
         $this->assertCount(1, $ranked, 'only agent A\'s own case may appear in agent A\'s ranking');
         $this->assertSame($caseA, $ranked[0]['eval_case_id']);

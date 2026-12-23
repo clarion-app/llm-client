@@ -39,7 +39,7 @@ class EvalCaseHistoryQueryTest extends TestCase
         parent::tearDown();
     }
 
-    private function query(): EvalCaseHistoryQuery
+    private function queryUnderTest(): EvalCaseHistoryQuery
     {
         return app(EvalCaseHistoryQuery::class);
     }
@@ -111,7 +111,7 @@ class EvalCaseHistoryQueryTest extends TestCase
         $this->makeResult($comparedRun, $evalCaseId, $evalCaseVersionId, 'fail');
         $this->makeResult($priorRun, $evalCaseId, $evalCaseVersionId, 'pass');
 
-        $histories = $this->query()->historiesFor(
+        $histories = $this->queryUnderTest()->historiesFor(
             $this->agentLabel,
             [['eval_case_id' => $evalCaseId, 'eval_case_version_id' => $evalCaseVersionId]],
             [$referenceRun->id, $comparedRun->id],
@@ -142,7 +142,7 @@ class EvalCaseHistoryQueryTest extends TestCase
             $this->makeResult($run, $evalCaseId, $evalCaseVersionId, $outcome, null, [], now()->addMinutes($i));
         }
 
-        $histories = $this->query()->historiesFor(
+        $histories = $this->queryUnderTest()->historiesFor(
             $this->agentLabel,
             [['eval_case_id' => $evalCaseId, 'eval_case_version_id' => $evalCaseVersionId]],
             [$referenceRun->id, $comparedRun->id],
@@ -175,7 +175,7 @@ class EvalCaseHistoryQueryTest extends TestCase
         $runB = $this->makeRun();
         $this->makeResult($runB, $caseB, $versionB, 'fail');
 
-        $histories = $this->query()->historiesFor(
+        $histories = $this->queryUnderTest()->historiesFor(
             $this->agentLabel,
             [
                 ['eval_case_id' => $caseA, 'eval_case_version_id' => $versionA],
@@ -207,7 +207,7 @@ class EvalCaseHistoryQueryTest extends TestCase
         // Original outcome was fail, corrected via override to pass.
         $this->makeResult($priorRun, $evalCaseId, $evalCaseVersionId, 'fail', 'pass');
 
-        $histories = $this->query()->historiesFor(
+        $histories = $this->queryUnderTest()->historiesFor(
             $this->agentLabel,
             [['eval_case_id' => $evalCaseId, 'eval_case_version_id' => $evalCaseVersionId]],
             [$referenceRun->id, $comparedRun->id],
@@ -238,7 +238,7 @@ class EvalCaseHistoryQueryTest extends TestCase
             $this->makeResult($run, $evalCaseId, $evalCaseVersionId, $outcome);
         }
 
-        $histories = $this->query()->historiesFor(
+        $histories = $this->queryUnderTest()->historiesFor(
             $this->agentLabel,
             [['eval_case_id' => $evalCaseId, 'eval_case_version_id' => $evalCaseVersionId]],
             [$referenceRun->id, $comparedRun->id],
@@ -272,7 +272,7 @@ class EvalCaseHistoryQueryTest extends TestCase
             $this->makeResult($run, $evalCaseId, $evalCaseVersionId, $outcome);
         }
 
-        $histories = $this->query()->historiesFor(
+        $histories = $this->queryUnderTest()->historiesFor(
             $this->agentLabel,
             [['eval_case_id' => $evalCaseId, 'eval_case_version_id' => $evalCaseVersionId]],
             [$referenceRun->id, $comparedRun->id],
@@ -316,7 +316,7 @@ class EvalCaseHistoryQueryTest extends TestCase
             ['kind' => 'rubric_judgment', 'status' => 'judged', 'score' => 6, 'met' => true],
         ]);
 
-        $histories = $this->query()->historiesFor(
+        $histories = $this->queryUnderTest()->historiesFor(
             $this->agentLabel,
             [['eval_case_id' => $evalCaseId, 'eval_case_version_id' => $evalCaseVersionId]],
             [$referenceRun->id, $comparedRun->id],
@@ -361,7 +361,7 @@ class EvalCaseHistoryQueryTest extends TestCase
             $queryCount++;
         });
 
-        $this->query()->historiesFor($this->agentLabel, $caseVersionPairs, [$referenceRun->id, $comparedRun->id], 20);
+        $this->queryUnderTest()->historiesFor($this->agentLabel, $caseVersionPairs, [$referenceRun->id, $comparedRun->id], 20);
 
         $this->assertSame(
             1,

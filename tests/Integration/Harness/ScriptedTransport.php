@@ -45,7 +45,7 @@ class ScriptedTransport
             // Capture body content BEFORE it's consumed. The PSR-7 body stream
             // is consumed during handleRequest, so we cache it for later replay
             // in capturedPayloads().
-            $requestHash = spl_object_hash($request);
+            $requestHash = spl_object_id($request);
             $self->bodyCache[$requestHash] = $request->getBody()->getContents();
             $request->getBody()->seek(0);
 
@@ -302,7 +302,7 @@ class ScriptedTransport
     {
         $path = $request->getUri()->getPath();
         $kind = str_contains($path, '/embeddings') ? 'embedding' : 'chat';
-        $requestHash = spl_object_hash($request);
+        $requestHash = spl_object_id($request);
 
         // Use cached body content if available (stream may be consumed)
         $bodyContent = $this->bodyCache[$requestHash] ?? $request->getBody()->getContents();

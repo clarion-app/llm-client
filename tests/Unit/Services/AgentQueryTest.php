@@ -47,7 +47,7 @@ class AgentQueryTest extends TestCase
     // Helpers
     // ---------------------------------------------------------------
 
-    private function query(): AgentQuery
+    private function queryUnderTest(): AgentQuery
     {
         return new AgentQuery(new AgentDefinitionParser());
     }
@@ -105,7 +105,7 @@ class AgentQueryTest extends TestCase
         $user = $this->user();
         $agent = $this->service()->create($user->id, 'name: weather-agent');
 
-        $found = $this->query()->findAgentIncludingTrashed($user->id, $agent->id);
+        $found = $this->queryUnderTest()->findAgentIncludingTrashed($user->id, $agent->id);
 
         $this->assertNotNull($found, 'must find an active agent just like findAgent() would');
         $this->assertSame($agent->id, $found->id);
@@ -121,8 +121,8 @@ class AgentQueryTest extends TestCase
         $agent->delete();
         $this->assertNotNull($agent->fresh()->deleted_at, 'fixture sanity: the agent must actually be soft-deleted');
 
-        $foundTrashInclusive = $this->query()->findAgentIncludingTrashed($user->id, $agent->id);
-        $foundOrdinary = $this->query()->findAgent($user->id, $agent->id);
+        $foundTrashInclusive = $this->queryUnderTest()->findAgentIncludingTrashed($user->id, $agent->id);
+        $foundOrdinary = $this->queryUnderTest()->findAgent($user->id, $agent->id);
 
         $this->assertNotNull($foundTrashInclusive, 'findAgentIncludingTrashed() must find a retired agent');
         $this->assertSame($agent->id, $foundTrashInclusive->id);
@@ -143,11 +143,11 @@ class AgentQueryTest extends TestCase
         $trashedAgent->delete();
 
         $this->assertNull(
-            $this->query()->findAgentIncludingTrashed($intruder->id, $activeAgent->id),
+            $this->queryUnderTest()->findAgentIncludingTrashed($intruder->id, $activeAgent->id),
             'a foreign-owned active agent must resolve to null, identical to findAgent()\'s own contract',
         );
         $this->assertNull(
-            $this->query()->findAgentIncludingTrashed($intruder->id, $trashedAgent->id),
+            $this->queryUnderTest()->findAgentIncludingTrashed($intruder->id, $trashedAgent->id),
             'a foreign-owned trashed agent must resolve to null too — ownership scoping applies regardless of trash state',
         );
     }
@@ -158,7 +158,7 @@ class AgentQueryTest extends TestCase
         $this->seedOperationCatalog();
         $user = $this->user();
 
-        $found = $this->query()->findAgentIncludingTrashed($user->id, (string) Str::uuid());
+        $found = $this->queryUnderTest()->findAgentIncludingTrashed($user->id, (string) Str::uuid());
 
         $this->assertNull($found);
     }
@@ -188,8 +188,8 @@ class AgentQueryTest extends TestCase
         $owner = $this->user();
         $agent = $this->service()->create($owner->id, 'name: owned-agent');
 
-        $accessible = $this->query()->findAccessibleAgent($owner->id, $agent->id);
-        $editable = $this->query()->findEditableAgent($owner->id, $agent->id);
+        $accessible = $this->queryUnderTest()->findAccessibleAgent($owner->id, $agent->id);
+        $editable = $this->queryUnderTest()->findEditableAgent($owner->id, $agent->id);
 
         $this->assertNotNull($accessible, 'the owner must find their own agent via findAccessibleAgent()');
         $this->assertSame($agent->id, $accessible->id);
@@ -206,8 +206,8 @@ class AgentQueryTest extends TestCase
         $agent = $this->service()->create($owner->id, 'name: use-only-agent');
         $this->grant($agent->id, $owner->id, $recipient->id, 'use');
 
-        $accessible = $this->query()->findAccessibleAgent($recipient->id, $agent->id);
-        $editable = $this->query()->findEditableAgent($recipient->id, $agent->id);
+        $accessible = $this->queryUnderTest()->findAccessibleAgent($recipient->id, $agent->id);
+        $editable = $this->queryUnderTest()->findEditableAgent($recipient->id, $agent->id);
 
         $this->assertNotNull($accessible, 'a use grant must satisfy findAccessibleAgent()');
         $this->assertSame($agent->id, $accessible->id);
@@ -223,8 +223,8 @@ class AgentQueryTest extends TestCase
         $agent = $this->service()->create($owner->id, 'name: use-and-edit-agent');
         $this->grant($agent->id, $owner->id, $recipient->id, 'use_and_edit');
 
-        $accessible = $this->query()->findAccessibleAgent($recipient->id, $agent->id);
-        $editable = $this->query()->findEditableAgent($recipient->id, $agent->id);
+        $accessible = $this->queryUnderTest()->findAccessibleAgent($recipient->id, $agent->id);
+        $editable = $this->queryUnderTest()->findEditableAgent($recipient->id, $agent->id);
 
         $this->assertNotNull($accessible, 'a use_and_edit grant must satisfy findAccessibleAgent()');
         $this->assertSame($agent->id, $accessible->id);
@@ -243,8 +243,8 @@ class AgentQueryTest extends TestCase
         $revoked->delete();
         $this->assertNotNull($revoked->fresh()->deleted_at, 'fixture sanity: the grant must actually be soft-deleted');
 
-        $accessible = $this->query()->findAccessibleAgent($recipient->id, $agent->id);
-        $editable = $this->query()->findEditableAgent($recipient->id, $agent->id);
+        $accessible = $this->queryUnderTest()->findAccessibleAgent($recipient->id, $agent->id);
+        $editable = $this->queryUnderTest()->findEditableAgent($recipient->id, $agent->id);
 
         $this->assertNull($accessible, 'a revoked grant must not satisfy findAccessibleAgent()');
         $this->assertNull($editable, 'a revoked grant must not satisfy findEditableAgent()');
@@ -258,8 +258,8 @@ class AgentQueryTest extends TestCase
         $stranger = $this->user();
         $agent = $this->service()->create($owner->id, 'name: never-shared-agent');
 
-        $accessible = $this->query()->findAccessibleAgent($stranger->id, $agent->id);
-        $editable = $this->query()->findEditableAgent($stranger->id, $agent->id);
+        $accessible = $this->queryUnderTest()->findAccessibleAgent($stranger->id, $agent->id);
+        $editable = $this->queryUnderTest()->findEditableAgent($stranger->id, $agent->id);
 
         $this->assertNull($accessible, 'an agent never shared with the caller must not satisfy findAccessibleAgent()');
         $this->assertNull($editable, 'an agent never shared with the caller must not satisfy findEditableAgent()');
@@ -271,8 +271,8 @@ class AgentQueryTest extends TestCase
         $this->seedOperationCatalog();
         $user = $this->user();
 
-        $accessible = $this->query()->findAccessibleAgent($user->id, (string) Str::uuid());
-        $editable = $this->query()->findEditableAgent($user->id, (string) Str::uuid());
+        $accessible = $this->queryUnderTest()->findAccessibleAgent($user->id, (string) Str::uuid());
+        $editable = $this->queryUnderTest()->findEditableAgent($user->id, (string) Str::uuid());
 
         $this->assertNull($accessible);
         $this->assertNull($editable);
@@ -300,7 +300,7 @@ class AgentQueryTest extends TestCase
         $sharedAgent = $this->service()->create($owner->id, 'name: shared-with-recipient');
         $this->grant($sharedAgent->id, $owner->id, $recipient->id, 'use');
 
-        $result = $this->query()->searchForUser($recipient->id, null, 1, 20);
+        $result = $this->queryUnderTest()->searchForUser($recipient->id, null, 1, 20);
 
         $ids = collect($result['data'])->pluck('id')->all();
         $this->assertContains($ownedAgent->id, $ids, "the caller's own agent must still be included");
@@ -317,7 +317,7 @@ class AgentQueryTest extends TestCase
         $sharedAgent = $this->service()->create($owner->id, 'name: shared-with-recipient-2');
         $this->grant($sharedAgent->id, $owner->id, $recipient->id, 'use');
 
-        $result = $this->query()->searchForUser($recipient->id, null, 1, 20);
+        $result = $this->queryUnderTest()->searchForUser($recipient->id, null, 1, 20);
 
         $this->assertSame(2, $result['total_unfiltered'], 'total_unfiltered must count both owned and shared agents');
         $this->assertSame(2, $result['total']);
@@ -346,7 +346,7 @@ class AgentQueryTest extends TestCase
         $revokedGrant->delete();
         $this->assertNotNull($revokedGrant->fresh()->deleted_at, 'fixture sanity: the grant must actually be soft-deleted');
 
-        $result = $this->query()->searchForUser($recipient->id, null, 1, 20);
+        $result = $this->queryUnderTest()->searchForUser($recipient->id, null, 1, 20);
 
         $ids = collect($result['data'])->pluck('id')->all();
         $this->assertContains($ownedAgent->id, $ids);

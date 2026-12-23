@@ -71,7 +71,7 @@ class AgentSummaryQueryTest extends TestCase
     // Helpers
     // ---------------------------------------------------------------
 
-    private function query(): AgentSummaryQuery
+    private function queryUnderTest(): AgentSummaryQuery
     {
         return new AgentSummaryQuery(
             new AgentDefinitionParser(),
@@ -274,7 +274,7 @@ YAML;
         $weatherAgent = $this->makeAgent('weather-agent', $weatherYaml);
         $wideOpenAgent = $this->makeAgent('wide-open-agent', $wideOpenYaml);
 
-        $result = $this->query()->summariesFor([$refundAgent, $weatherAgent, $wideOpenAgent], $this->user->id);
+        $result = $this->queryUnderTest()->summariesFor([$refundAgent, $weatherAgent, $wideOpenAgent], $this->user->id);
 
         $refund = $result[$refundAgent->id];
         $this->assertSame('Handles refund requests for the billing team.', trim($refund['purpose']));
@@ -316,7 +316,7 @@ YAML;
         // (MalformedYaml).
         $brokenAgent = $this->makeAgent('broken-agent', "- this\n- is\n- a\n- list\n- not\n- a\n- mapping\n");
 
-        $result = $this->query()->summariesFor([$healthyAgent, $brokenAgent], $this->user->id);
+        $result = $this->queryUnderTest()->summariesFor([$healthyAgent, $brokenAgent], $this->user->id);
 
         $this->assertSame('A perfectly valid agent definition.', trim($result[$healthyAgent->id]['purpose']), 'the healthy agent must be entirely unaffected by the broken one');
         $this->assertSame(1, $result[$healthyAgent->id]['operation_count']);
@@ -387,7 +387,7 @@ YAML;
         $this->seedAgentRun($activeAgent->id, $this->user->id);
         $this->seedAgentRun($activeAgent->id, $this->user->id);
 
-        $result = $this->query()->summariesFor([$activeAgent, $quietAgent], $this->user->id);
+        $result = $this->queryUnderTest()->summariesFor([$activeAgent, $quietAgent], $this->user->id);
 
         $activeUsage = $result[$activeAgent->id]['usage'];
         $this->assertTrue($activeUsage['has_run']);
@@ -439,8 +439,8 @@ YAML;
             $fifteenAgents[] = $makeSeededAgent("query-count-agent-fifteen-{$i}");
         }
 
-        $threeCount = $this->countSelectQueriesDuring(fn () => $this->query()->summariesFor($threeAgents, $this->user->id));
-        $fifteenCount = $this->countSelectQueriesDuring(fn () => $this->query()->summariesFor($fifteenAgents, $this->user->id));
+        $threeCount = $this->countSelectQueriesDuring(fn () => $this->queryUnderTest()->summariesFor($threeAgents, $this->user->id));
+        $fifteenCount = $this->countSelectQueriesDuring(fn () => $this->queryUnderTest()->summariesFor($fifteenAgents, $this->user->id));
 
         $this->assertSame(3, $threeCount, 'summariesFor() alone must issue exactly 3 SELECT queries: run-count, cost, reliability -- catalog resolution issues none against this app\'s own tables');
         $this->assertSame($threeCount, $fifteenCount, 'the query count must not scale with agent count');

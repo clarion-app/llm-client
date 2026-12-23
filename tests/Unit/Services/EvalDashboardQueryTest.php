@@ -38,7 +38,7 @@ class EvalDashboardQueryTest extends TestCase
     // Fixture helpers
     // ---------------------------------------------------------------
 
-    private function query(): EvalDashboardQuery
+    private function queryUnderTest(): EvalDashboardQuery
     {
         return app(EvalDashboardQuery::class);
     }
@@ -100,7 +100,7 @@ class EvalDashboardQueryTest extends TestCase
         $incomplete = $this->makeRun($agentLabel, EvalRunStatus::Incomplete, 2);
         $this->makeResult($incomplete, EvalCaseOutcome::Fail);
 
-        $this->assertNull($this->query()->currentPassRate($agentLabel));
+        $this->assertNull($this->queryUnderTest()->currentPassRate($agentLabel));
     }
 
     #[Test]
@@ -122,7 +122,7 @@ class EvalDashboardQueryTest extends TestCase
         $this->makeResult($run, EvalCaseOutcome::NeedsHumanReview);
         $this->makeResult($run, EvalCaseOutcome::Unjudged);
 
-        $current = $this->query()->currentPassRate($agentLabel);
+        $current = $this->queryUnderTest()->currentPassRate($agentLabel);
 
         $this->assertNotNull($current);
         $this->assertSame($run->id, $current['run_id']);
@@ -158,7 +158,7 @@ class EvalDashboardQueryTest extends TestCase
         $inProgress = $this->makeRun($agentLabel, EvalRunStatus::InProgress, 2);
         $this->makeResult($inProgress, EvalCaseOutcome::Fail);
 
-        $current = $this->query()->currentPassRate($agentLabel);
+        $current = $this->queryUnderTest()->currentPassRate($agentLabel);
 
         $this->assertNotNull($current);
         $this->assertSame($newerCompleted->id, $current['run_id']);
@@ -182,7 +182,7 @@ class EvalDashboardQueryTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-08-05 00:00:00'));
 
         try {
-            $trend = $this->query()->trend($agentLabel, 30);
+            $trend = $this->queryUnderTest()->trend($agentLabel, 30);
         } finally {
             Carbon::setTestNow();
         }
@@ -209,7 +209,7 @@ class EvalDashboardQueryTest extends TestCase
             // 10 days back -- well inside any reasonable window.
             $this->seedBucket($agentLabel, '2026-08-21', pass: 1, fail: 0);
 
-            $trend = $this->query()->trend($agentLabel, 400);
+            $trend = $this->queryUnderTest()->trend($agentLabel, 400);
         } finally {
             Carbon::setTestNow();
         }

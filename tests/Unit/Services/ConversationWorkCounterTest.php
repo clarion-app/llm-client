@@ -120,6 +120,7 @@ class ConversationWorkCounterTest extends TestCase
             public function forever($key, $value) { return true; }
             public function forget($key) { return true; }
             public function flush() { return true; }
+            public function touch($key, $seconds) { return false; }
             public function getPrefix() { return ''; }
         };
 
@@ -155,6 +156,7 @@ class ConversationWorkCounterTest extends TestCase
                 public function forever($key, $value) { return true; }
                 public function forget($key) { return true; }
                 public function flush() { return true; }
+                public function touch($key, $seconds) { return false; }
                 public function getPrefix() { return ''; }
             };
         });
@@ -175,6 +177,7 @@ class ConversationWorkCounterTest extends TestCase
                 public function forever($key, $value) { return true; }
                 public function forget($key) { return true; }
                 public function flush() { return true; }
+                public function touch($key, $seconds) { return false; }
                 public function getPrefix() { return ''; }
             };
         });
@@ -205,6 +208,7 @@ class ConversationWorkCounterTest extends TestCase
                 public function forever($key, $value) { return true; }
                 public function forget($key) { return true; }
                 public function flush() { return true; }
+                public function touch($key, $seconds) { return false; }
                 public function getPrefix() { return ''; }
             };
         });

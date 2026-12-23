@@ -68,7 +68,7 @@ class DelegationConcurrencyCeilingTest extends TestCase
         return app(DelegationConcurrencyGate::class);
     }
 
-    private function query(): DelegationQuery
+    private function queryUnderTest(): DelegationQuery
     {
         return app(DelegationQuery::class);
     }
@@ -212,8 +212,8 @@ class DelegationConcurrencyCeilingTest extends TestCase
             $this->finalize($member, 'completed');
         }
 
-        $constrainedMembership = $this->query()->membersForBatch($ownerUserId, $batchId);
-        $unconstrainedMembership = $this->query()->membersForBatch($ownerUserId, $unconstrainedBatchId);
+        $constrainedMembership = $this->queryUnderTest()->membersForBatch($ownerUserId, $batchId);
+        $unconstrainedMembership = $this->queryUnderTest()->membersForBatch($ownerUserId, $unconstrainedBatchId);
 
         $this->assertCount(5, $constrainedMembership);
         $this->assertCount(5, $unconstrainedMembership);
@@ -313,7 +313,7 @@ class DelegationConcurrencyCeilingTest extends TestCase
 
         $this->assertSame(1, $peak, 'the ceiling of 1 must genuinely have been reached');
 
-        $membership = $this->query()->membersForBatch($ownerUserId, $batchId);
+        $membership = $this->queryUnderTest()->membersForBatch($ownerUserId, $batchId);
         $this->assertCount(3, $membership);
     }
 
@@ -425,7 +425,7 @@ class DelegationConcurrencyCeilingTest extends TestCase
             $this->assertContains($finalStatuses[$member->id], ['completed', 'exhausted', 'failed']);
         }
 
-        $this->assertCount(5, $this->query()->membersForBatch($userX, $batchX));
-        $this->assertCount(5, $this->query()->membersForBatch($userY, $batchY));
+        $this->assertCount(5, $this->queryUnderTest()->membersForBatch($userX, $batchX));
+        $this->assertCount(5, $this->queryUnderTest()->membersForBatch($userY, $batchY));
     }
 }

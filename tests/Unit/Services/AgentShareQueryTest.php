@@ -48,7 +48,7 @@ class AgentShareQueryTest extends TestCase
     // Helpers
     // ---------------------------------------------------------------
 
-    private function query(): AgentShareQuery
+    private function queryUnderTest(): AgentShareQuery
     {
         return app(AgentShareQuery::class);
     }
@@ -120,7 +120,7 @@ class AgentShareQueryTest extends TestCase
         $agent = $this->agent($owner);
         $this->grant($agent, $owner, $recipient, 'use');
 
-        $result = $this->query()->grantsForAgent($stranger->id, $agent->id);
+        $result = $this->queryUnderTest()->grantsForAgent($stranger->id, $agent->id);
 
         $this->assertNull($result, 'a non-owner caller must get the same uniform null findAgent() itself returns');
     }
@@ -130,7 +130,7 @@ class AgentShareQueryTest extends TestCase
     {
         $owner = $this->user();
 
-        $result = $this->query()->grantsForAgent($owner->id, (string) Str::uuid());
+        $result = $this->queryUnderTest()->grantsForAgent($owner->id, (string) Str::uuid());
 
         $this->assertNull($result);
     }
@@ -148,7 +148,7 @@ class AgentShareQueryTest extends TestCase
         $revoked->delete();
         $this->assertNotNull($revoked->fresh()->deleted_at, 'fixture sanity: the grant must actually be soft-deleted');
 
-        $result = $this->query()->grantsForAgent($owner->id, $agent->id);
+        $result = $this->queryUnderTest()->grantsForAgent($owner->id, $agent->id);
 
         $this->assertNotNull($result);
         $ids = $result->pluck('recipient_user_id')->all();
@@ -165,7 +165,7 @@ class AgentShareQueryTest extends TestCase
         $agent = $this->agent($owner);
         $this->grant($agent, $owner, $recipient, 'use');
 
-        $result = $this->query()->grantsForAgent($owner->id, $agent->id);
+        $result = $this->queryUnderTest()->grantsForAgent($owner->id, $agent->id);
 
         $this->assertNotNull($result);
         $grant = $result->first();
