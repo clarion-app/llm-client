@@ -4,6 +4,11 @@ namespace ClarionApp\LlmClient\Tests\Feature;
 
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -67,5 +72,105 @@ class ScheduleOverlapMutexExpiryTest extends TestCase
 
         $this->travel(90)->seconds();
         $this->assertTrue($event->filtersPass($this->app), 'two minutes on, the dead run\'s mutex has lapsed and the sweep runs');
+    }
+
+    /** The temporary directory the file store keeps its mutexes in, removed after the test. */
+    private ?string $fileStorePath = null;
+
+    protected function tearDown(): void
+    {
+        if ($this->fileStorePath !== null) {
+            File::deleteDirectory($this->fileStorePath);
+            $this->fileStorePath = null;
+        }
+
+        parent::tearDown();
+    }
+
+    /**
+     * Each recovery sweep on each cache store a node keeps the scheduler's
+     * mutexes in: the database store (CACHE_STORE=database, its cache_locks
+     * table) and the file store.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function recoverySweepsOnNodeStores(): array
+    {
+        $sets = [];
+        foreach (['database', 'file'] as $store) {
+            foreach (self::recoverySweeps() as $name => [$command]) {
+                $sets["{$name} on the {$store} store"] = [$store, $command];
+            }
+        }
+
+        return $sets;
+    }
+
+    #[Test]
+    #[DataProvider('recoverySweepsOnNodeStores')]
+    public function on_a_node_cache_store_a_mutex_left_by_a_killed_run_lapses_within_minutes_and_a_live_run_is_still_refused(string $store, string $command): void
+    {
+        $this->useCacheStore($store);
+
+        $event = $this->eventFor($command);
+        $event->mutex->forget($event);
+
+        $this->assertTrue($event->filtersPass($this->app), 'an idle sweep is due');
+
+        // A run starts and is killed: its mutex is never released.
+        $event->mutex->create($event);
+        $this->assertMutexHeldIn($store);
+
+        $this->assertFalse($event->filtersPass($this->app), 'a sweep still running is not started again');
+
+        $this->travel(30)->seconds();
+        $this->assertFalse($event->filtersPass($this->app), 'half a minute on, a live sweep is still not overlapped');
+
+        $this->travel(90)->seconds();
+        $this->assertTrue($event->filtersPass($this->app), 'two minutes on, the dead run\'s mutex has lapsed and the sweep runs');
+    }
+
+    private function assertMutexHeldIn(string $store): void
+    {
+        if ($store === 'database') {
+            $this->assertSame(1, DB::table('cache_locks')->count(), 'fixture sanity: the mutex is a row of cache_locks');
+        } else {
+            $this->assertNotEmpty(File::allFiles($this->fileStorePath), 'fixture sanity: the mutex is a file of the file store');
+        }
+    }
+
+    /**
+     * Makes the given store the default one, as a node's CACHE_STORE does:
+     * the scheduler's mutex reads the default store each time it is asked.
+     */
+    private function useCacheStore(string $store): void
+    {
+        if ($store === 'database') {
+            // The tables the framework's cache migration creates.
+            Schema::create('cache', function (Blueprint $table) {
+                $table->string('key')->primary();
+                $table->mediumText('value');
+                $table->integer('expiration');
+            });
+            Schema::create('cache_locks', function (Blueprint $table) {
+                $table->string('key')->primary();
+                $table->string('owner');
+                $table->integer('expiration');
+            });
+        } else {
+            $this->fileStorePath = storage_path('framework/cache/schedule-mutex-'.bin2hex(random_bytes(8)));
+            File::ensureDirectoryExists($this->fileStorePath);
+            config()->set('cache.stores.file.path', $this->fileStorePath);
+            config()->set('cache.stores.file.lock_path', $this->fileStorePath);
+        }
+
+        Cache::forgetDriver($store);
+        config()->set('cache.default', $store);
+
+        $this->assertInstanceOf(
+            $store === 'database' ? \Illuminate\Cache\DatabaseStore::class : \Illuminate\Cache\FileStore::class,
+            Cache::store()->getStore(),
+            "fixture sanity: the {$store} store is the default",
+        );
     }
 }

@@ -1,0 +1,616 @@
+{
+    "captured_on": {
+        "laravel": "11.54.0",
+        "php": "8.6.0"
+    },
+    "classes": [
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\AgentLoopStreamHandler",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\ToolResultCondenser",
+                    "non_null": true,
+                    "parameter": "toolResultCondenser",
+                    "position": 0,
+                    "type": "ClarionApp\\LlmClient\\Services\\ToolResultCondenser"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\MetricsRecorder",
+                    "non_null": true,
+                    "parameter": "metricsRecorder",
+                    "position": 1,
+                    "type": "ClarionApp\\LlmClient\\Services\\MetricsRecorder"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\RunTraceRecorder",
+                    "non_null": true,
+                    "parameter": "runTraceRecorder",
+                    "position": 2,
+                    "type": "ClarionApp\\LlmClient\\Services\\RunTraceRecorder"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Providers\\AnthropicProvider",
+            "parameters": [
+                {
+                    "class": "GuzzleHttp\\Client",
+                    "non_null": true,
+                    "parameter": "client",
+                    "position": 1,
+                    "type": "GuzzleHttp\\Client"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\EndpointResolver",
+                    "non_null": true,
+                    "parameter": "resolver",
+                    "position": 2,
+                    "type": "ClarionApp\\LlmClient\\Services\\EndpointResolver"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Providers\\LlamaCppProvider",
+            "parameters": [
+                {
+                    "class": "GuzzleHttp\\Client",
+                    "non_null": true,
+                    "parameter": "client",
+                    "position": 1,
+                    "type": "GuzzleHttp\\Client"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\EndpointResolver",
+                    "non_null": true,
+                    "parameter": "resolver",
+                    "position": 2,
+                    "type": "ClarionApp\\LlmClient\\Services\\EndpointResolver"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Providers\\OpenAiProvider",
+            "parameters": [
+                {
+                    "class": "GuzzleHttp\\Client",
+                    "non_null": true,
+                    "parameter": "client",
+                    "position": 1,
+                    "type": "GuzzleHttp\\Client"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\EndpointResolver",
+                    "non_null": true,
+                    "parameter": "resolver",
+                    "position": 2,
+                    "type": "ClarionApp\\LlmClient\\Services\\EndpointResolver"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\AgentLoopService",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Providers\\ProviderRegistry",
+                    "non_null": true,
+                    "parameter": "providerRegistry",
+                    "position": 3,
+                    "type": "ClarionApp\\LlmClient\\Providers\\ProviderRegistry"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\MessageFormatter",
+                    "non_null": true,
+                    "parameter": "messageFormatter",
+                    "position": 4,
+                    "type": "ClarionApp\\LlmClient\\Services\\MessageFormatter"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\ToolFormatter",
+                    "non_null": true,
+                    "parameter": "toolFormatter",
+                    "position": 5,
+                    "type": "ClarionApp\\LlmClient\\Services\\ToolFormatter"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\SchemaValidator",
+                    "non_null": true,
+                    "parameter": "schemaValidator",
+                    "position": 6,
+                    "type": "ClarionApp\\LlmClient\\Services\\SchemaValidator"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\StructuredOutputPresetRegistry",
+                    "non_null": true,
+                    "parameter": "presetRegistry",
+                    "position": 7,
+                    "type": "ClarionApp\\LlmClient\\Services\\StructuredOutputPresetRegistry"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\MemoryService",
+                    "non_null": true,
+                    "parameter": "memoryService",
+                    "position": 8,
+                    "type": "ClarionApp\\LlmClient\\Contracts\\MemoryService"
+                },
+                {
+                    "class": null,
+                    "non_null": false,
+                    "parameter": "episodicMemoryService",
+                    "position": 9,
+                    "type": "ClarionApp\\LlmClient\\Contracts\\EpisodicMemoryService"
+                },
+                {
+                    "class": null,
+                    "non_null": false,
+                    "parameter": "declarativeMemoryService",
+                    "position": 10,
+                    "type": "ClarionApp\\LlmClient\\Contracts\\DeclarativeMemoryService"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\ContextWindowBudgeter",
+                    "non_null": true,
+                    "parameter": "contextWindowBudgeter",
+                    "position": 11,
+                    "type": "ClarionApp\\LlmClient\\Services\\ContextWindowBudgeter"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\ConversationCondenser",
+                    "non_null": true,
+                    "parameter": "conversationCondenser",
+                    "position": 12,
+                    "type": "ClarionApp\\LlmClient\\Services\\ConversationCondenser"
+                },
+                {
+                    "class": null,
+                    "non_null": false,
+                    "parameter": "toolResultCondenser",
+                    "position": 13,
+                    "type": "ClarionApp\\LlmClient\\Services\\ToolResultCondenser"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\PreferenceInjector",
+                    "non_null": true,
+                    "parameter": "preferenceInjector",
+                    "position": 14,
+                    "type": "ClarionApp\\LlmClient\\Services\\PreferenceInjector"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\AutoMemoryRetriever",
+                    "non_null": true,
+                    "parameter": "autoMemoryRetriever",
+                    "position": 15,
+                    "type": "ClarionApp\\LlmClient\\Services\\AutoMemoryRetriever"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\MetricsRecorder",
+                    "non_null": true,
+                    "parameter": "metricsRecorder",
+                    "position": 16,
+                    "type": "ClarionApp\\LlmClient\\Services\\MetricsRecorder"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\RunTraceRecorder",
+                    "non_null": true,
+                    "parameter": "runTraceRecorder",
+                    "position": 17,
+                    "type": "ClarionApp\\LlmClient\\Services\\RunTraceRecorder"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\ConversationAgentDefinitionResolver",
+                    "non_null": true,
+                    "parameter": "agentDefinitionResolver",
+                    "position": 18,
+                    "type": "ClarionApp\\LlmClient\\Services\\ConversationAgentDefinitionResolver"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\EffectiveBoundResolver",
+                    "non_null": true,
+                    "parameter": "effectiveBoundResolver",
+                    "position": 19,
+                    "type": "ClarionApp\\LlmClient\\Services\\EffectiveBoundResolver"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\TaskWorkspaceQuery",
+                    "non_null": true,
+                    "parameter": "taskWorkspaceQuery",
+                    "position": 20,
+                    "type": "ClarionApp\\LlmClient\\Services\\TaskWorkspaceQuery"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\RunTraceQuery",
+                    "non_null": true,
+                    "parameter": "runTraceQuery",
+                    "position": 21,
+                    "type": "ClarionApp\\LlmClient\\Services\\RunTraceQuery"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\OwnerScopedResultFilter",
+                    "non_null": true,
+                    "parameter": "ownerScopedResultFilter",
+                    "position": 22,
+                    "type": "ClarionApp\\LlmClient\\Services\\OwnerScopedResultFilter"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\GitOperationInspector",
+                    "non_null": true,
+                    "parameter": "gitOperationInspector",
+                    "position": 23,
+                    "type": "ClarionApp\\LlmClient\\Services\\GitOperationInspector"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\AgentService",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\AgentHelperService",
+                    "non_null": true,
+                    "parameter": "helperService",
+                    "position": 2,
+                    "type": "ClarionApp\\LlmClient\\Services\\AgentHelperService"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\AutoMemoryRetriever",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\MetricsRecorder",
+                    "non_null": true,
+                    "parameter": "metricsRecorder",
+                    "position": 5,
+                    "type": "ClarionApp\\LlmClient\\Services\\MetricsRecorder"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\ConversationCondenser",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\SmartHistoryTrimmer",
+                    "non_null": true,
+                    "parameter": "smartTrimmer",
+                    "position": 4,
+                    "type": "ClarionApp\\LlmClient\\Services\\SmartHistoryTrimmer"
+                },
+                {
+                    "class": null,
+                    "non_null": false,
+                    "parameter": "condensationProvider",
+                    "position": 5,
+                    "type": "ClarionApp\\LlmClient\\Contracts\\LlmProvider"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Providers\\ProviderRegistry",
+                    "non_null": true,
+                    "parameter": "providerRegistry",
+                    "position": 6,
+                    "type": "ClarionApp\\LlmClient\\Providers\\ProviderRegistry"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\CostEstimator",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\UsageEstimator",
+                    "non_null": true,
+                    "parameter": "estimator",
+                    "position": 0,
+                    "type": "ClarionApp\\LlmClient\\Services\\UsageEstimator"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Services\\DelegationService",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\ContentSanitizer",
+                    "non_null": true,
+                    "parameter": "contentSanitizer",
+                    "position": 3,
+                    "type": "ClarionApp\\LlmClient\\Services\\ContentSanitizer"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Services\\DockerCommandExecutor",
+            "parameters": [
+                {
+                    "class": null,
+                    "non_null": false,
+                    "parameter": "processFactory",
+                    "position": 0,
+                    "type": "Closure"
+                },
+                {
+                    "class": null,
+                    "non_null": false,
+                    "parameter": "pidsCurrentReader",
+                    "position": 2,
+                    "type": "Closure"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Services\\McpToolExecutor",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\ApiCallValidatorAdapter",
+                    "non_null": true,
+                    "parameter": "validator",
+                    "position": 1,
+                    "type": "ClarionApp\\LlmClient\\Services\\CallValidatorInterface"
+                },
+                {
+                    "class": "Closure",
+                    "non_null": true,
+                    "parameter": "tokenFactory",
+                    "position": 2,
+                    "type": "Closure"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Services\\MemoryService",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\MemoryEvictionService",
+                    "non_null": true,
+                    "parameter": "evictionService",
+                    "position": 0,
+                    "type": "ClarionApp\\LlmClient\\Services\\MemoryEvictionService"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\EmbeddingService",
+                    "non_null": true,
+                    "parameter": "embeddingService",
+                    "position": 1,
+                    "type": "ClarionApp\\LlmClient\\Services\\EmbeddingService"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Services\\MetricsRecorder",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\UsageEstimator",
+                    "non_null": true,
+                    "parameter": "estimator",
+                    "position": 0,
+                    "type": "ClarionApp\\LlmClient\\Services\\UsageEstimator"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\OperationCache",
+            "parameters": [
+                {
+                    "class": "Illuminate\\Cache\\Repository",
+                    "non_null": true,
+                    "parameter": "store",
+                    "position": 1,
+                    "type": "Illuminate\\Cache\\Repository"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\OperationsSearchService",
+            "parameters": [
+                {
+                    "class": "Illuminate\\Database\\SQLiteConnection",
+                    "non_null": true,
+                    "parameter": "db",
+                    "position": 0,
+                    "type": "Illuminate\\Database\\ConnectionInterface"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Services\\OtlpPayloadBuilder",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\ContentSanitizer",
+                    "non_null": true,
+                    "parameter": "sanitizer",
+                    "position": 0,
+                    "type": "ClarionApp\\LlmClient\\Services\\ContentSanitizer"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\RoleResolver",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Providers\\ProviderRegistry",
+                    "non_null": true,
+                    "parameter": "providers",
+                    "position": 0,
+                    "type": "ClarionApp\\LlmClient\\Providers\\ProviderRegistry"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\RunTraceRecorder",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\ContentSanitizer",
+                    "non_null": true,
+                    "parameter": "sanitizer",
+                    "position": 0,
+                    "type": "ClarionApp\\LlmClient\\Services\\ContentSanitizer"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Services\\SchemaValidator",
+            "parameters": [
+                {
+                    "class": "JsonSchema\\Validator",
+                    "non_null": true,
+                    "parameter": "validator",
+                    "position": 0,
+                    "type": "JsonSchema\\Validator"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\SmartHistoryTrimmer",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\CoherenceValidator",
+                    "non_null": true,
+                    "parameter": "coherenceValidator",
+                    "position": 1,
+                    "type": "ClarionApp\\LlmClient\\Services\\CoherenceValidator"
+                }
+            ]
+        },
+        {
+            "bound": true,
+            "class": "ClarionApp\\LlmClient\\Services\\StructuredOutputPresetRegistry",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\SchemaMerger",
+                    "non_null": true,
+                    "parameter": "schemaMerger",
+                    "position": 0,
+                    "type": "ClarionApp\\LlmClient\\Services\\SchemaMerger"
+                }
+            ]
+        },
+        {
+            "bound": false,
+            "class": "ClarionApp\\LlmClient\\Services\\ToolResultCondenser",
+            "parameters": [
+                {
+                    "class": "ClarionApp\\LlmClient\\Services\\StructureReducer",
+                    "non_null": true,
+                    "parameter": "structureReducer",
+                    "position": 0,
+                    "type": "ClarionApp\\LlmClient\\Services\\StructureReducer"
+                },
+                {
+                    "class": null,
+                    "non_null": false,
+                    "parameter": "condensationProvider",
+                    "position": 1,
+                    "type": "ClarionApp\\LlmClient\\Contracts\\LlmProvider"
+                },
+                {
+                    "class": "ClarionApp\\LlmClient\\Providers\\ProviderRegistry",
+                    "non_null": true,
+                    "parameter": "providerRegistry",
+                    "position": 2,
+                    "type": "ClarionApp\\LlmClient\\Providers\\ProviderRegistry"
+                }
+            ]
+        }
+    ],
+    "excluded": [
+        {
+            "class": "ClarionApp\\LlmClient\\Exceptions\\AgentDefinitionParseException",
+            "reason": "no property named after the parameter to read what arrived: $previous (an exception, made with new and thrown, never built by the container)"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\Exceptions\\AgentDefinitionResolutionException",
+            "reason": "no property named after the parameter to read what arrived: $previous (an exception, made with new and thrown, never built by the container)"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\Exceptions\\AgentFileUnreadableException",
+            "reason": "no property named after the parameter to read what arrived: $previous (an exception, made with new and thrown, never built by the container)"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\Exceptions\\McpAuthenticationException",
+            "reason": "no property named after the parameter to read what arrived: $previous (an exception, made with new and thrown, never built by the container)"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\Exceptions\\McpProtocolException",
+            "reason": "no property named after the parameter to read what arrived: $previous (an exception, made with new and thrown, never built by the container)"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\Exceptions\\McpTransportException",
+            "reason": "no property named after the parameter to read what arrived: $previous (an exception, made with new and thrown, never built by the container)"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\Exceptions\\McpTransportTimeoutException",
+            "reason": "no property named after the parameter to read what arrived: $previous (an exception, made with new and thrown, never built by the container)"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\Exceptions\\RoleAssignmentFailedException",
+            "reason": "no property named after the parameter to read what arrived: $previous (an exception, made with new and thrown, never built by the container)"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\Exceptions\\SemanticSearchException",
+            "reason": "no property named after the parameter to read what arrived: $previous (an exception, made with new and thrown, never built by the container)"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\HandleOpenAIConversationStreamResponse",
+            "reason": "never built by the container: http-queue's SendHttpStreamRequest::handle() makes its callback with new ($callback_name)(), so its $metricsRecorder is null there on every framework line (the handler then records no usage itself); tests construct it with new"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\ValueObjects\\AskUserRequest",
+            "reason": "cannot be resolved from the container, which has nothing to give its required parameters (it is made with new): Illuminate\\Contracts\\Container\\BindingResolutionException: Unresolvable dependency resolving [Parameter #0 [ <required> string $question ]] in class ClarionApp\\LlmClient\\ValueObjects\\AskUserRequest"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\ValueObjects\\ConversationWorkDecision",
+            "reason": "cannot be resolved from the container, which has nothing to give its required parameters (it is made with new): Illuminate\\Contracts\\Container\\BindingResolutionException: Unresolvable dependency resolving [Parameter #0 [ <required> string $outcome ]] in class ClarionApp\\LlmClient\\ValueObjects\\ConversationWorkDecision"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\ValueObjects\\DegradationDecision",
+            "reason": "cannot be resolved from the container, which has nothing to give its required parameters (it is made with new): Illuminate\\Contracts\\Container\\BindingResolutionException: Unresolvable dependency resolving [Parameter #0 [ <required> string $outcome ]] in class ClarionApp\\LlmClient\\ValueObjects\\DegradationDecision"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\ValueObjects\\EnforcementDecision",
+            "reason": "cannot be resolved from the container, which has nothing to give its required parameters (it is made with new): Illuminate\\Contracts\\Container\\BindingResolutionException: Unresolvable dependency resolving [Parameter #0 [ <required> string $outcome ]] in class ClarionApp\\LlmClient\\ValueObjects\\EnforcementDecision"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\ValueObjects\\IntakeResult",
+            "reason": "cannot be resolved from the container, which has nothing to give its required parameters (it is made with new): Illuminate\\Contracts\\Container\\BindingResolutionException: Unresolvable dependency resolving [Parameter #0 [ <required> string $kind ]] in class ClarionApp\\LlmClient\\ValueObjects\\IntakeResult"
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\ValueObjects\\QuestionResolution",
+            "reason": "cannot be resolved from the container, which has nothing to give its required parameters (it is made with new): Illuminate\\Contracts\\Container\\BindingResolutionException: Target [ClarionApp\\LlmClient\\ValueObjects\\QuestionState] is not instantiable while building [ClarionApp\\LlmClient\\ValueObjects\\QuestionResolution]."
+        },
+        {
+            "class": "ClarionApp\\LlmClient\\ValueObjects\\RateLimitDecision",
+            "reason": "cannot be resolved from the container, which has nothing to give its required parameters (it is made with new): Illuminate\\Contracts\\Container\\BindingResolutionException: Unresolvable dependency resolving [Parameter #0 [ <required> string $outcome ]] in class ClarionApp\\LlmClient\\ValueObjects\\RateLimitDecision"
+        }
+    ],
+    "methods": [
+        {
+            "class": "ClarionApp\\LlmClient\\Jobs\\RunSequenceStageJob",
+            "method": "handle",
+            "parameter": "schemaValidator",
+            "type": "ClarionApp\\LlmClient\\Services\\SchemaValidator"
+        }
+    ],
+    "rules": {
+        "classes": "instantiable classes whose constructor has such a parameter, resolved with app()->make(); each parameter read from the property of the same name (null when uninitialised); `bound` only says whether the class had an explicit container binding when captured",
+        "methods": "public non-static handle() and __invoke() of every instantiable source class, and every public non-static method other than the constructor of every instantiable class under ClarionApp\\LlmClient\\Controllers\\, declared in a ClarionApp\\LlmClient\\ class, with such a parameter; sorted by class, method, parameter position",
+        "parameter": "a parameter whose type is a single class or interface name (nullable or not), with a default value of null",
+        "source_classes": "every PSR-4 class file under src/ (ClarionApp\\LlmClient\\), Migrations/ and Routes.php left out; App\\Http\\Controllers\\Controller is the tests' empty stub"
+    },
+    "source_class_count": 633
+}

@@ -40,6 +40,16 @@ use ClarionApp\LlmClient\Models\McpConfirmationToken;
 use ClarionApp\LlmClient\Models\McpSession;
 use ClarionApp\LlmClient\Services\McpSessionManager;
 use ClarionApp\LlmClient\Services\ResumeEventLog;
+use ClarionApp\LlmClient\AgentLoopStreamHandler;
+use ClarionApp\LlmClient\HandleOpenAIConversationStreamResponse;
+use ClarionApp\LlmClient\Jobs\RunSequenceStageJob;
+use ClarionApp\LlmClient\Services\AgentService;
+use ClarionApp\LlmClient\Services\ConversationCondenser;
+use ClarionApp\LlmClient\Services\MemoryService;
+use ClarionApp\LlmClient\Services\RoleResolver;
+use ClarionApp\LlmClient\Services\SchemaValidator;
+use ClarionApp\LlmClient\Services\ToolResultCondenser;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -50,6 +60,10 @@ use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Ramsey\Uuid\Uuid;
 use ReflectionClass;
+use ReflectionMethod;
+use ReflectionNamedType;
+use ReflectionParameter;
+use Throwable;
 use Tests\Integration\AssembledSystemTestCase;
 use Tests\Support\SavedRunStateJourneys;
 
@@ -167,6 +181,24 @@ class GenerateUpgradeFixtures extends AssembledSystemTestCase
     private const MCP_SERVER_CREDENTIAL = 'Bearer fixture/cred-é-0158';
 
     private const CONNECTION_TEST_CREDENTIAL = 'fixture/connection-test-ß-0158';
+
+    /**
+     * Classes with a null-defaulting class-typed constructor parameter that
+     * the container never builds, so what it would hand them says nothing.
+     */
+    private const NEVER_CONTAINER_BUILT = [
+        HandleOpenAIConversationStreamResponse::class => 'never built by the container: http-queue\'s SendHttpStreamRequest::handle() makes its callback with new ($callback_name)(), so its $metricsRecorder is null there on every framework line (the handler then records no usage itself); tests construct it with new',
+    ];
+
+    /** Classes that must be among those resolved, or the scan has gone wrong. */
+    private const EXPECTED_RESOLVED = [
+        AgentLoopStreamHandler::class,
+        AgentService::class,
+        MemoryService::class,
+        ToolResultCondenser::class,
+        ConversationCondenser::class,
+        RoleResolver::class,
+    ];
 
     protected function getEnvironmentSetUp($app): void
     {
@@ -533,6 +565,241 @@ class GenerateUpgradeFixtures extends AssembledSystemTestCase
             'tables' => $tables,
             'other_tables_with_rows' => $this->otherTablesWithRows(array_keys($tables)),
         ]);
+    }
+
+    /**
+     * container-resolution.json: what the container hands a class whose
+     * constructor has a parameter typed with a class or interface and
+     * defaulting to null, and the job, command and controller methods with
+     * such a parameter.
+     *
+     * Under `classes`, every concrete class under src/ with such a
+     * constructor parameter, resolved from the container: per parameter,
+     * whether the property named after it holds a value, and that value's
+     * class. A class this cannot be done for is listed under `excluded`
+     * with the reason: one the container never builds, one it cannot
+     * resolve, one with no property named after the parameter.
+     *
+     * Under `methods`, every public handle() or __invoke() of a concrete
+     * class under src/, and every public method of a controller, with such
+     * a parameter (class, method, parameter, type). Nothing is called.
+     */
+    #[Test]
+    public function container_resolution(): void
+    {
+        $classes = $this->sourceClasses();
+
+        $resolved = [];
+        $excluded = [];
+        foreach ($classes as $class) {
+            $reflection = new ReflectionClass($class);
+            if (!$reflection->isInstantiable() || $reflection->getConstructor() === null) {
+                continue;
+            }
+            $parameters = array_values(array_filter(
+                $reflection->getConstructor()->getParameters(),
+                fn (ReflectionParameter $parameter) => $this->hasNullClassDefault($parameter),
+            ));
+            if ($parameters === []) {
+                continue;
+            }
+
+            if (isset(self::NEVER_CONTAINER_BUILT[$class])) {
+                $excluded[] = ['class' => $class, 'reason' => self::NEVER_CONTAINER_BUILT[$class]];
+                continue;
+            }
+
+            $missing = array_values(array_filter(
+                $parameters,
+                fn (ReflectionParameter $parameter) => !$reflection->hasProperty($parameter->getName()),
+            ));
+            if ($missing !== []) {
+                $excluded[] = [
+                    'class' => $class,
+                    'reason' => 'no property named after the parameter to read what arrived: $'
+                        .implode(', $', array_map(fn (ReflectionParameter $parameter) => $parameter->getName(), $missing))
+                        .($reflection->isSubclassOf(Throwable::class) ? ' (an exception, made with new and thrown, never built by the container)' : ''),
+                ];
+                continue;
+            }
+
+            try {
+                $instance = $this->app->make($class);
+            } catch (Throwable $e) {
+                $excluded[] = [
+                    'class' => $class,
+                    'reason' => 'cannot be resolved from the container, which has nothing to give its required parameters (it is made with new): '
+                        .get_class($e).': '.$e->getMessage(),
+                ];
+                continue;
+            }
+
+            $arrived = [];
+            foreach ($parameters as $parameter) {
+                $property = $reflection->getProperty($parameter->getName());
+                $value = $property->isInitialized($instance) ? $property->getValue($instance) : null;
+                $arrived[] = [
+                    'parameter' => $parameter->getName(),
+                    'position' => $parameter->getPosition(),
+                    'type' => $parameter->getType()->getName(),
+                    'non_null' => $value !== null,
+                    'class' => is_object($value) ? get_class($value) : null,
+                ];
+            }
+            $resolved[] = [
+                'class' => $class,
+                'bound' => $this->app->bound($class),
+                'parameters' => $arrived,
+            ];
+        }
+
+        $methods = $this->methodsWithNullClassDefaults($classes);
+
+        $resolvedNames = array_column($resolved, 'class');
+        foreach (self::EXPECTED_RESOLVED as $class) {
+            if (!in_array($class, $resolvedNames, true)) {
+                throw new RuntimeException("{$class} was expected among the resolved classes and is not.");
+            }
+        }
+        foreach (array_keys(self::NEVER_CONTAINER_BUILT) as $class) {
+            if (!in_array($class, array_column($excluded, 'class'), true)) {
+                throw new RuntimeException("{$class} was expected among the excluded classes and is not.");
+            }
+        }
+        if (!in_array(['class' => RunSequenceStageJob::class, 'method' => 'handle', 'parameter' => 'schemaValidator', 'type' => SchemaValidator::class], $methods, true)) {
+            throw new RuntimeException('RunSequenceStageJob::handle()\'s $schemaValidator was expected among the methods and is not.');
+        }
+
+        $this->writeFixture('container-resolution.json', [
+            'captured_on' => ['laravel' => app()->version(), 'php' => PHP_VERSION],
+            'rules' => [
+                'source_classes' => 'every PSR-4 class file under src/ (ClarionApp\\LlmClient\\), Migrations/ and Routes.php left out; App\\Http\\Controllers\\Controller is the tests\' empty stub',
+                'parameter' => 'a parameter whose type is a single class or interface name (nullable or not), with a default value of null',
+                'classes' => 'instantiable classes whose constructor has such a parameter, resolved with app()->make(); each parameter read from the property of the same name (null when uninitialised); `bound` only says whether the class had an explicit container binding when captured',
+                'methods' => 'public non-static handle() and __invoke() of every instantiable source class, and every public non-static method other than the constructor of every instantiable class under ClarionApp\\LlmClient\\Controllers\\, declared in a ClarionApp\\LlmClient\\ class, with such a parameter; sorted by class, method, parameter position',
+            ],
+            'source_class_count' => count($classes),
+            'classes' => $resolved,
+            'excluded' => $excluded,
+            'methods' => $methods,
+        ]);
+    }
+
+    /**
+     * schedule.json: every event this package registers on the scheduler,
+     * in registration order, read from the resolved Schedule: the artisan
+     * command line, the cron expression, the overlap mutex and its expiry
+     * in minutes, the background flag and the one-server flag.
+     */
+    #[Test]
+    public function schedule(): void
+    {
+        $events = [];
+        foreach ($this->app->make(Schedule::class)->events() as $event) {
+            if (!preg_match("/^.*?'?artisan'?\\s+(llm-client:.*)$/", (string) $event->command, $match)) {
+                continue;
+            }
+            $events[] = [
+                'command' => $match[1],
+                'expression' => $event->expression,
+                'without_overlapping' => $event->withoutOverlapping,
+                'expires_at' => $event->expiresAt,
+                'run_in_background' => $event->runInBackground,
+                'on_one_server' => $event->onOneServer,
+            ];
+        }
+
+        $commands = array_column($events, 'command');
+        if ($events === [] || count($commands) !== count(array_unique($commands))) {
+            throw new RuntimeException('Expected each llm-client command scheduled once: '.implode(', ', $commands));
+        }
+        foreach ($commands as $command) {
+            if (!array_key_exists($command, \Illuminate\Support\Facades\Artisan::all())) {
+                throw new RuntimeException("{$command} is scheduled but not registered.");
+            }
+        }
+
+        $this->writeFixture('schedule.json', [
+            'captured_on' => ['laravel' => app()->version(), 'php' => PHP_VERSION],
+            'event_count' => count($events),
+            'events' => $events,
+        ]);
+    }
+
+    /**
+     * The class names of the PSR-4 files under src/, sorted. Found by file
+     * name only; each must load.
+     *
+     * @return list<class-string>
+     */
+    private function sourceClasses(): array
+    {
+        $src = dirname(__DIR__, 3).'/src';
+        $classes = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($src, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            $relative = substr($file->getPathname(), strlen($src) + 1);
+            if (!str_ends_with($relative, '.php') || str_starts_with($relative, 'Migrations/') || $relative === 'Routes.php') {
+                continue;
+            }
+            $class = 'ClarionApp\\LlmClient\\'.str_replace('/', '\\', substr($relative, 0, -4));
+            if (!class_exists($class) && !interface_exists($class) && !trait_exists($class) && !enum_exists($class)) {
+                throw new RuntimeException("{$relative} does not load as {$class}.");
+            }
+            $classes[] = $class;
+        }
+        sort($classes, SORT_STRING);
+
+        return $classes;
+    }
+
+    private function hasNullClassDefault(ReflectionParameter $parameter): bool
+    {
+        $type = $parameter->getType();
+
+        return $type instanceof ReflectionNamedType
+            && !$type->isBuiltin()
+            && $parameter->isDefaultValueAvailable()
+            && $parameter->getDefaultValue() === null;
+    }
+
+    /**
+     * @param list<class-string> $classes
+     * @return list<array{class: string, method: string, parameter: string, type: string}>
+     */
+    private function methodsWithNullClassDefaults(array $classes): array
+    {
+        $found = [];
+        foreach ($classes as $class) {
+            $reflection = new ReflectionClass($class);
+            if (!$reflection->isInstantiable()) {
+                continue;
+            }
+            $controller = str_starts_with($class, 'ClarionApp\\LlmClient\\Controllers\\');
+            $methods = $reflection->getMethods(ReflectionMethod::IS_PUBLIC);
+            usort($methods, fn (ReflectionMethod $a, ReflectionMethod $b) => strcmp($a->getName(), $b->getName()));
+            foreach ($methods as $method) {
+                if ($method->isStatic() || $method->isConstructor()
+                    || !str_starts_with($method->getDeclaringClass()->getName(), 'ClarionApp\\LlmClient\\')) {
+                    continue;
+                }
+                if (!$controller && !in_array($method->getName(), ['handle', '__invoke'], true)) {
+                    continue;
+                }
+                foreach ($method->getParameters() as $parameter) {
+                    if ($this->hasNullClassDefault($parameter)) {
+                        $found[] = [
+                            'class' => $class,
+                            'method' => $method->getName(),
+                            'parameter' => $parameter->getName(),
+                            'type' => $parameter->getType()->getName(),
+                        ];
+                    }
+                }
+            }
+        }
+
+        return $found;
     }
 
     /**

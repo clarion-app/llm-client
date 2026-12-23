@@ -1,0 +1,153 @@
+{
+    "captured_on": {
+        "laravel": "11.54.0",
+        "php": "8.6.0"
+    },
+    "event_count": 18,
+    "events": [
+        {
+            "command": "llm-client:end-idle-conversations",
+            "expires_at": 1,
+            "expression": "*/5 * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:purge-context-metrics",
+            "expires_at": 1440,
+            "expression": "0 0 * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:resolve-abandoned-runs",
+            "expires_at": 1,
+            "expression": "*/5 * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:resume-interrupted-runs",
+            "expires_at": 1,
+            "expression": "* * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:emit-run-progress",
+            "expires_at": 1,
+            "expression": "* * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:resolve-expired-questions",
+            "expires_at": 1,
+            "expression": "* * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:release-abandoned-reservations",
+            "expires_at": 1,
+            "expression": "*/5 * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:resolve-stalled-eval-runs",
+            "expires_at": 1,
+            "expression": "*/5 * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:resolve-stalled-delegations",
+            "expires_at": 1,
+            "expression": "*/5 * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:resolve-stalled-managed-tasks",
+            "expires_at": 1,
+            "expression": "*/5 * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:resolve-stalled-sequence-runs",
+            "expires_at": 1,
+            "expression": "*/5 * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:purge-run-traces",
+            "expires_at": 1440,
+            "expression": "0 0 * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:purge-workspace-changes",
+            "expires_at": 1440,
+            "expression": "0 0 * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:forward-run-traces",
+            "expires_at": 1440,
+            "expression": "* * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:evaluate-scheduler-triggers",
+            "expires_at": 1440,
+            "expression": "* * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:refresh-external-mcp-tools",
+            "expires_at": 1440,
+            "expression": "*/5 * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:purge-mcp-connection-tests",
+            "expires_at": 1440,
+            "expression": "0 * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        },
+        {
+            "command": "llm-client:reindex-project-commands",
+            "expires_at": 1440,
+            "expression": "*/5 * * * *",
+            "on_one_server": false,
+            "run_in_background": false,
+            "without_overlapping": true
+        }
+    ]
+}
