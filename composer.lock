@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d182bb6e1192de2487bd51418978e9fb",
+    "content-hash": "e0dc1a2f71ffd99ff26fd318131eb3ba",
     "packages": [
         {
             "name": "brick/math",
@@ -251,13 +251,25 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/clarion-app/http-queue.git",
-                "reference": "5941d07ec5415b5348c7184a2b221dc8e0d9704f"
+                "reference": "e227857eec4172c0b2447732be23d87d4412e6d9"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/clarion-app/http-queue/zipball/e227857eec4172c0b2447732be23d87d4412e6d9",
+                "reference": "e227857eec4172c0b2447732be23d87d4412e6d9",
+                "shasum": ""
             },
             "require": {
                 "guzzlehttp/guzzle": "^7.0",
-                "illuminate/queue": "^11.0|^13.0",
-                "illuminate/support": "^11.0|^13.0"
+                "illuminate/http": "^11.0|^12.0|^13.0",
+                "illuminate/queue": "^11.0|^12.0|^13.0",
+                "illuminate/support": "^11.0|^12.0|^13.0"
             },
+            "require-dev": {
+                "orchestra/testbench": "^11.5",
+                "phpunit/phpunit": "^11.5.50"
+            },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -270,7 +282,23 @@
                 "psr-4": {
                     "ClarionApp\\HttpQueue\\": "src/"
                 }
-            }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Tim Schwartz",
+                    "email": "tim@metaverse.systems"
+                }
+            ],
+            "description": "Job queue for HTTP requests",
+            "support": {
+                "issues": "https://github.com/clarion-app/http-queue/issues",
+                "source": "https://github.com/clarion-app/http-queue/tree/161-small-packages-laravel-13"
+            },
+            "time": "2026-12-24T01:18:14+00:00"
         },
         {
             "name": "clarion-app/multichain",

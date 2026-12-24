@@ -156,10 +156,6 @@ COMPOSER_ROOT_VERSION=dev-main composer install --no-interaction --no-progress
 COMPOSER_ROOT_VERSION=dev-main composer update --no-interaction
 ```
 
-### Temporary http-queue override
-
-`clarion-app/http-queue` still declares `illuminate/support` and `illuminate/queue` `^11.0|^12.0`, which makes Laravel 13 unresolvable. Until it allows Laravel 13 itself, `composer.json` carries a root-only `package` repository entry that redeclares `clarion-app/http-queue` `dev-main` at commit `5941d07ec5415b5348c7184a2b221dc8e0d9704f`, with the same autoload, service provider and `guzzlehttp/guzzle` constraint as the published package, and only the two illuminate constraints widened to `^11.0|^13.0`. Composer reads `repositories` only from the root package, so hosts, other packages and Packagist never see it and keep resolving the real http-queue. Remove the entry together with the http-queue change that widens its own constraint, not on its own; until then the harness tests the pinned commit, not http-queue's latest `main`.
-
 ## Testing
 
 ### Test Suites
